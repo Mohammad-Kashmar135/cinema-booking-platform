@@ -138,7 +138,6 @@ const en = {
     failedTitle: 'Payment failed',
     holdLeft: 'Seats held for',
     method: 'Payment method',
-    mockNote: 'Test payment gateway (development only).',
     paid: 'Payment confirmed — your tickets are ready.',
     payNow: 'Pay {{amount}}',
     pendingBody: 'We are waiting for the payment provider to confirm your payment.',
@@ -158,20 +157,15 @@ const en = {
     tryAgain: 'Try again',
     verifying: 'Verifying your payment…',
     viewBooking: 'View booking & tickets',
-    walletBalance: 'Wallet balance: {{balance}}',
-    walletInsufficient: 'Your wallet balance ({{balance}}) does not cover the full amount.',
-    walletRule: 'The wallet must cover 100% of the booking; it cannot be combined with another payment method.',
+    cinemaNote: 'Reserve your seats now and pay in cash at the cinema box office within {{minutes}} minutes.',
+    cinemaTitle: 'Pay at the cinema',
+    payOnlineInstead: 'Pay online with Sham Cash instead',
+    reserve: 'Reserve and pay at the cinema',
+    reservedBody: 'Your seats are reserved. Come to the box office, give your booking number and pay before the time runs out — otherwise the seats are released.',
+    reservedTitle: 'Seats reserved — pay at the cinema',
   },
 
-  mockGateway: {
-    approve: 'Approve payment',
-    decline: 'Decline payment',
-    explain: 'This simulated gateway stands in for a real payment provider. The result is verified by the server before any ticket is issued.',
-    testMode: 'TEST MODE',
-    title: 'Mock payment gateway',
-  },
-
-  payment: { MOCK: 'Test card', CASH: 'Cash', SHAM_CASH: 'Sham Cash', WALLET: 'Wallet' },
+  payment: { MOCK: 'Test card (legacy)', CASH: 'Cash', SHAM_CASH: 'Sham Cash', WALLET: 'Wallet (legacy)' },
   paymentStatus: {
     PENDING: 'Pending',
     SUCCEEDED: 'Succeeded',
@@ -392,6 +386,11 @@ const en = {
   },
 
   boxOffice: {
+    awaitingTitle: 'Awaiting payment at the cinema',
+    cashConfirmed: 'Payment received for {{number}} — tickets issued.',
+    dueBy: 'Pay by',
+    receivedCash: 'Received cash',
+    receivedSham: 'Received Sham Cash',
     customer: 'Customer',
     customerEmail: 'Email (optional)',
     customerName: 'Full name',
@@ -702,7 +701,8 @@ const en = {
     },
     fees: { serviceFee: 'Service fee', tax: 'Tax' },
     booking: {
-      holdMinutes: 'Seat hold duration (minutes)',
+      holdMinutes: 'Online seat hold duration (minutes)',
+      inCinemaHoldMinutes: 'Pay-at-the-cinema hold duration (minutes)',
       maxSeatsPerBooking: 'Maximum seats per booking',
       bookingCutoffMinutes: 'Default booking cutoff (minutes before start)',
       defaultCleaningBufferMinutes: 'Default cleaning buffer (minutes)',

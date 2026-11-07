@@ -11,6 +11,7 @@ import {
   CancelBookingDto,
   CancelShowtimeDto,
   CheckoutDto,
+  ConfirmCashDto,
   CorrectBookingDto,
   MoveSeatDto,
   SeatSelectionDto,
@@ -70,7 +71,7 @@ export class BookingsController {
 
   @HttpCode(200)
   @Post(':id/checkout')
-  @ApiOperation({ summary: 'Pay with Wallet (instant, full amount only) or start a Mock / Sham Cash payment' })
+  @ApiOperation({ summary: 'Start a Sham Cash payment, or reserve the seats and pay at the cinema (IN_CINEMA)' })
   checkout(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckoutDto) {
     return this.bookings.checkout(user, id, dto.method);
   }
@@ -124,6 +125,21 @@ export class BoxOfficeController {
   @ApiOperation({ summary: 'Walk-in sale (customer name + phone required, email optional; Cash or Sham Cash recorded)' })
   sell(@CurrentUser() user: AuthUser, @Body() dto: BoxOfficeBookingDto) {
     return this.bookings.boxOfficeSale(user, dto);
+  }
+
+  @RequirePermissions(PERMISSIONS.BOX_OFFICE_SELL)
+  @Get('awaiting-payment')
+  @ApiOperation({ summary: 'Online reservations waiting for the customer to pay at the cinema' })
+  awaiting() {
+    return this.bookings.awaitingPayment();
+  }
+
+  @RequirePermissions(PERMISSIONS.BOX_OFFICE_SELL)
+  @HttpCode(200)
+  @Post('bookings/:id/confirm-cash')
+  @ApiOperation({ summary: 'Collect payment for a pay-at-the-cinema reservation and issue the tickets' })
+  confirmCash(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ConfirmCashDto) {
+    return this.bookings.confirmCash(user, id, dto);
   }
 
   @RequirePermissions(PERMISSIONS.BOX_OFFICE_SELL)

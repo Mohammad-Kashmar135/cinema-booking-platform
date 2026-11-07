@@ -5,7 +5,7 @@ import { AdminLayout, Header, RequireAuth, RequireStaff, SiteLayout } from './co
 import { Spinner } from './components/ui';
 import { AccountLayout, BookingDetailPage, MyBookingsPage, MyTicketsPage, NotificationsPage, ProfilePage, SecurityPage, WalletPage } from './pages/Account';
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './pages/Auth';
-import { CheckoutPage, MockGatewayPage, PaymentReturnPage, ShowtimePage } from './pages/Booking';
+import { CheckoutPage, PaymentReturnPage, ShowtimePage } from './pages/Booking';
 import HomePage from './pages/Home';
 import { MovieDetailPage, MoviesPage } from './pages/Movies';
 import { AdminSupportPage, NewSupportTicketPage, SupportPage, SupportThread, SupportThreadPage } from './pages/Support';
@@ -76,7 +76,6 @@ export default function App() {
           <Route path="movies" element={<MoviesPage />} />
           <Route path="movies/:id" element={<MovieDetailPage />} />
           <Route path="showtimes/:id" element={<ShowtimePage />} />
-          <Route path="checkout/mock/:paymentId" element={auth(<MockGatewayPage />)} />
           <Route path="checkout/return/:paymentId" element={auth(<PaymentReturnPage />)} />
           <Route path="checkout/:bookingId" element={auth(<CheckoutPage />)} />
           <Route path="login" element={<LoginPage />} />

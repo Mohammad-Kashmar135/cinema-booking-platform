@@ -1,5 +1,5 @@
 /**
- * Provider-independent payment gateway contract. Every online provider (mock, Sham Cash, …)
+ * Provider-independent payment gateway contract. Every online provider (Sham Cash today)
  * implements this interface; booking logic never talks to a provider directly.
  * Secrets stay server-side — clients only ever receive a checkout URL / reference.
  */
@@ -35,7 +35,7 @@ export interface RefundResult {
 }
 
 export interface PaymentGateway {
-  readonly code: 'MOCK' | 'SHAM_CASH';
+  readonly code: 'SHAM_CASH';
   readonly enabled: boolean;
   createIntent(input: CreateIntentInput): Promise<PaymentIntent>;
   /** Authoritative server-to-provider verification. Never trust client-reported results. */

@@ -96,8 +96,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       maxVideoMb: int(env.UPLOAD_MAX_VIDEO_MB, 200),
     },
     payments: {
-      mockEnabled: bool(env.PAYMENT_MOCK_ENABLED, !isProd),
-      mockSecret: required('PAYMENT_MOCK_SECRET', 'dev-only-mock-payment-secret'),
       shamCash: {
         apiBaseUrl: env.SHAM_CASH_API_BASE_URL || undefined,
         merchantId: env.SHAM_CASH_MERCHANT_ID || undefined,

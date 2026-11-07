@@ -46,6 +46,7 @@ export class SettingsService {
       fees: s.fees,
       booking: {
         holdMinutes: s.booking.holdMinutes,
+        inCinemaHoldMinutes: s.booking.inCinemaHoldMinutes,
         maxSeatsPerBooking: s.booking.maxSeatsPerBooking,
         ticketPolicyEn: s.booking.ticketPolicyEn,
         ticketPolicyAr: s.booking.ticketPolicyAr,

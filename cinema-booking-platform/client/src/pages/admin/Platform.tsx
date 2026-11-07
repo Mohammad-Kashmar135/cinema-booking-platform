@@ -345,6 +345,7 @@ const SETTINGS_SCHEMA: Record<string, { key: string; type: 'text' | 'number' | '
   ],
   booking: [
     { key: 'holdMinutes', type: 'number' },
+    { key: 'inCinemaHoldMinutes', type: 'number' },
     { key: 'maxSeatsPerBooking', type: 'number' },
     { key: 'bookingCutoffMinutes', type: 'number' },
     { key: 'defaultCleaningBufferMinutes', type: 'number' },

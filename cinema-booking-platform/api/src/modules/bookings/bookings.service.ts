@@ -27,6 +27,7 @@ import {
   BoxOfficeBookingDto,
   CancelBookingDto,
   CancelShowtimeDto,
+  ConfirmCashDto,
   CorrectBookingDto,
   MoveSeatDto,
   SeatSelectionDto,
@@ -138,13 +139,17 @@ export class BookingsService implements OnModuleInit {
   private async expireBookings(tx: Tx, where: Prisma.BookingWhereInput): Promise<string[]> {
     const expired = await tx.booking.findMany({ where: { status: 'PENDING_PAYMENT', ...where }, select: { id: true, showtimeId: true } });
     if (!expired.length) return [];
-    const ids = expired.map((b) => b.id);
+    // Lock the rows and re-check the status: a payment confirmation may have won the race since the SELECT above.
+    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM bookings WHERE id = ANY(${expired.map((b) => b.id)}::uuid[]) AND status = 'PENDING_PAYMENT' FOR UPDATE`;
+    const lockedIds = new Set(locked.map((r) => r.id));
+    const ids = [...lockedIds];
+    if (!ids.length) return [];
     await tx.bookingSeat.updateMany({ where: { bookingId: { in: ids }, status: 'HELD' }, data: { status: 'RELEASED' } });
-    await tx.booking.updateMany({ where: { id: { in: ids } }, data: { status: 'EXPIRED' } });
+    await tx.booking.updateMany({ where: { id: { in: ids }, status: 'PENDING_PAYMENT' }, data: { status: 'EXPIRED' } });
     // Pending online payments are left untouched: if the provider later confirms them, the
     // verification path re-acquires the seats or refunds automatically.
     for (const id of ids) await this.promos.release(tx, id);
-    return [...new Set(expired.map((b) => b.showtimeId))];
+    return [...new Set(expired.filter((b) => lockedIds.has(b.id)).map((b) => b.showtimeId))];
   }
 
   /**
@@ -245,24 +250,37 @@ export class BookingsService implements OnModuleInit {
     return booking;
   }
 
-  async checkout(user: AuthUser, bookingId: string, method: 'MOCK' | 'SHAM_CASH' | 'WALLET') {
+  async checkout(user: AuthUser, bookingId: string, method: 'SHAM_CASH' | 'IN_CINEMA') {
     const booking = await this.ownedPending(user, bookingId);
-    if (method === 'WALLET' || booking.total === 0) {
+    if (booking.total === 0) {
+      // Fully discounted booking: nothing to collect, confirm straight away.
       await this.prisma.tx(async (tx) => {
         const payment = await tx.payment.create({
-          data: { bookingId, method: 'WALLET', provider: 'wallet', amount: booking.total, status: 'SUCCEEDED', verifiedAt: new Date() },
+          data: { bookingId, method: 'CASH', provider: 'free', amount: 0, status: 'SUCCEEDED', verifiedAt: new Date() },
         });
-        if (booking.total > 0) {
-          // 100% wallet coverage only — debit fails if the balance cannot cover the full total.
-          await this.wallet.debit(tx, { userId: user.id, amount: booking.total, type: 'DEBIT', reason: `Booking ${booking.bookingNumber}`, bookingId, paymentId: payment.id });
-        }
         await this.confirmInTx(tx, bookingId);
-        await this.audit.record({ action: 'payment.succeeded', entity: 'Payment', entityId: payment.id, newValues: { method: 'WALLET', amount: booking.total } }, tx);
+        await this.audit.record({ action: 'payment.succeeded', entity: 'Payment', entityId: payment.id, newValues: { method: 'FREE', amount: 0 } }, tx);
       });
       await this.afterConfirmed(bookingId);
       return { status: 'CONFIRMED' as const, booking: await this.detail(bookingId) };
     }
-    const { payment, checkoutUrl } = await this.payments.startOnline(booking, method);
+    if (method === 'IN_CINEMA') {
+      const { inCinemaHoldMinutes } = await this.settings.get('booking');
+      const showtime = await this.prisma.showtime.findUniqueOrThrow({ where: { id: booking.showtimeId } });
+      // The hold is extended once (never indefinitely) and never beyond the showtime start.
+      const until = booking.payAtVenue ? booking.holdExpiresAt! : new Date(Math.min(Date.now() + inCinemaHoldMinutes * 60_000, showtime.startsAt.getTime()));
+      if (until <= new Date()) throw AppError.conflict('SHOWTIME_STARTED', 'Showtime has already started');
+      const updated = await this.prisma.booking.updateMany({
+        where: { id: bookingId, status: 'PENDING_PAYMENT' },
+        data: { payAtVenue: true, holdExpiresAt: until },
+      });
+      if (updated.count !== 1) throw AppError.conflict('HOLD_EXPIRED', 'Your seat hold has expired. Please select seats again.');
+      await this.audit.record({ action: 'booking.pay_at_venue', entity: 'Booking', entityId: bookingId, newValues: { holdExpiresAt: until } });
+      return { status: 'PAY_AT_CINEMA' as const, holdExpiresAt: until, booking: await this.detail(bookingId) };
+    }
+    const { payment, checkoutUrl } = await this.payments.startOnline(booking, 'SHAM_CASH');
+    // Paying online supersedes a previous "pay at the cinema" choice (the original hold timer keeps running).
+    if (booking.payAtVenue) await this.prisma.booking.update({ where: { id: bookingId }, data: { payAtVenue: false } });
     return { status: 'PAYMENT_REQUIRED' as const, paymentId: payment.id, method, checkoutUrl, amount: payment.amount, holdExpiresAt: booking.holdExpiresAt };
   }
 
@@ -427,6 +445,57 @@ export class BookingsService implements OnModuleInit {
       throw err;
     }
     for (const id of released) void this.notifications.seatsReleased(id);
+    await this.afterConfirmed(bookingId);
+    return this.detail(bookingId);
+  }
+
+  /** Reservations waiting for the customer to pay at the cinema (box-office worklist). */
+  async awaitingPayment() {
+    const now = new Date();
+    return this.prisma.booking.findMany({
+      where: { status: 'PENDING_PAYMENT', payAtVenue: true, holdExpiresAt: { gt: now } },
+      orderBy: { holdExpiresAt: 'asc' },
+      take: 200,
+      include: {
+        seats: { where: { status: 'HELD' }, orderBy: { seatLabel: 'asc' } },
+        showtime: { include: { movie: { select: { id: true, title: true, titleAr: true } }, hall: { select: { nameEn: true, nameAr: true } } } },
+      },
+    });
+  }
+
+  /** Staff collect the money for a "pay at the cinema" reservation: payment recorded and tickets issued atomically. */
+  async confirmCash(staff: AuthUser, bookingId: string, dto: ConfirmCashDto) {
+    let released = false;
+    try {
+      await this.prisma.tx(async (tx) => {
+        const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM bookings WHERE id = ${bookingId}::uuid FOR UPDATE`;
+        if (!rows.length) throw AppError.notFound('BOOKING_NOT_FOUND', 'Booking not found');
+        const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { showtime: true } });
+        if (booking.status === 'CONFIRMED') throw AppError.conflict('BOOKING_ALREADY_CONFIRMED', 'Booking is already paid');
+        if (!booking.payAtVenue || !['PENDING_PAYMENT', 'EXPIRED'].includes(booking.status)) {
+          throw AppError.conflict('BOOKING_NOT_AWAITING_CASH', 'This booking is not waiting for payment at the cinema');
+        }
+        if (booking.showtime.startsAt <= new Date()) throw AppError.conflict('SHOWTIME_STARTED', 'Showtime has already started');
+        if (booking.status === 'EXPIRED') {
+          // Late arrival: re-acquire exactly the same seats if nobody took them (unique index decides).
+          const n = await tx.bookingSeat.updateMany({ where: { bookingId, status: 'RELEASED' }, data: { status: 'HELD' } });
+          if (n.count === 0) throw AppError.conflict('SEAT_UNAVAILABLE', 'The seats are no longer available');
+          await tx.booking.update({ where: { id: bookingId }, data: { status: 'PENDING_PAYMENT' } });
+          const redemption = await tx.promoRedemption.findUnique({ where: { bookingId } });
+          if (redemption?.status === 'RELEASED') {
+            await tx.promoRedemption.update({ where: { id: redemption.id }, data: { status: 'RESERVED' } });
+            await tx.promoCode.update({ where: { id: redemption.promoCodeId }, data: { usedCount: { increment: 1 } } });
+          }
+          released = true;
+        }
+        const payment = await this.payments.recordManual(tx, { bookingId, method: dto.paymentMethod, amount: booking.total, staffId: staff.id, externalRef: dto.externalRef });
+        await this.confirmInTx(tx, bookingId);
+        await this.audit.record({ action: 'booking.confirm_cash', entity: 'Booking', entityId: bookingId, newValues: { method: dto.paymentMethod, paymentId: payment.id, total: booking.total, lateReacquire: released } }, tx);
+      });
+    } catch (err) {
+      if (isSeatConflict(err)) throw AppError.conflict('SEAT_UNAVAILABLE', 'The seats are no longer available');
+      throw err;
+    }
     await this.afterConfirmed(bookingId);
     return this.detail(bookingId);
   }

@@ -117,7 +117,6 @@ Copy-Item client\.env.example client\.env
 | `DATABASE_URL` | رابط الاتصال بقاعدة البيانات، مثل: `postgresql://cinema:كلمة-المرور@localhost:5432/cinema_booking?schema=public` |
 | `JWT_ACCESS_SECRET` | مفتاح سري عشوائي (32 حرفاً على الأقل) لتوقيع رموز الدخول |
 | `OTP_SECRET` | مفتاح سري عشوائي آخر لتجزئة رموز التحقق |
-| `PAYMENT_MOCK_SECRET` | مفتاح عشوائي لبوابة الدفع التجريبية |
 | `BACKUP_ENCRYPTION_KEY` | عبارة سرية لتشفير النسخ الاحتياطية — **احفظها في مكان آمن**؛ لا يمكن فك النسخ بدونها |
 | `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` | بيانات حساب المدير العام الأول |
 | `CINEMA_TIMEZONE` | المنطقة الزمنية للسينما (الافتراضي `Asia/Damascus`) |
@@ -251,7 +250,7 @@ npm ci
 npm run build                   # الملفات الثابتة في client/dist
 ```
 
-اضبط في `api/.env` لبيئة الإنتاج: `NODE_ENV=production` و`PAYMENT_MOCK_ENABLED=false` و`SWAGGER_ENABLED=false` و`TRUST_PROXY=true` وعناوين `APP_URL` و`CORS_ORIGINS` بنطاقك الفعلي، ومسارات مطلقة لـ `STORAGE_LOCAL_DIR` و`BACKUP_DIR`.
+اضبط في `api/.env` لبيئة الإنتاج: `NODE_ENV=production` و`SWAGGER_ENABLED=false` و`TRUST_PROXY=true` وعناوين `APP_URL` و`CORS_ORIGINS` بنطاقك الفعلي، ومسارات مطلقة لـ `STORAGE_LOCAL_DIR` و`BACKUP_DIR`.
 
 قدّم مجلد `client/dist` والواجهة الخلفية من **النطاق نفسه** خلف خادم وسيط (nginx أو Caddy أو IIS) مع شهادة HTTPS:
 

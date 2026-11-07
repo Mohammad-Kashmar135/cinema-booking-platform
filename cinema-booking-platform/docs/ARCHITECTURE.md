@@ -175,8 +175,9 @@ The application checks the same rules first to return friendly errors; the datab
         ├── hold expires (30 s job) ───────────────────► Booking EXPIRED, seats RELEASED, "seat available" notifications
         ▼
  POST /bookings/:id/checkout  { method }
-        ├── WALLET: wallet row locked (FOR UPDATE), balance ≥ total required, debit + confirm in ONE transaction
-        └── MOCK / SHAM_CASH: Payment PENDING + provider intent → customer redirected to provider
+        ├── IN_CINEMA: hold extended once to ~30 min (setting booking.inCinemaHoldMinutes), booking.payAtVenue = true;
+        │      staff later call POST /box-office/bookings/:id/confirm-cash (row locked → payment recorded → seats SOLD → tickets)
+        └── SHAM_CASH (online): Payment PENDING + provider intent → customer redirected to provider
                 │
                 ▼
  POST /bookings/:id/payments/:paymentId/verify   (and/or signed webhook)

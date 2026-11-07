@@ -241,10 +241,9 @@ export function CheckoutPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const booking = useQuery({ queryKey: ['booking', bookingId], queryFn: () => api.get<Booking>(`/bookings/${bookingId}`) });
-  const methods = useQuery({ queryKey: ['payment-methods'], queryFn: () => api.get<{ online: string[]; shamCashOnlineConfigured: boolean }>('/payments/methods') });
-  const wallet = useQuery({ queryKey: ['wallet'], queryFn: () => api.get<{ balance: number }>('/wallet?pageSize=1') });
+  const methods = useQuery({ queryKey: ['payment-methods'], queryFn: () => api.get<{ online: string[]; inCinema: boolean; shamCashOnlineConfigured: boolean }>('/payments/methods') });
   const { data: settings } = usePublicSettings();
-  const [method, setMethod] = useState<'MOCK' | 'SHAM_CASH' | 'WALLET' | null>(null);
+  const [method, setMethod] = useState<'SHAM_CASH' | 'IN_CINEMA' | null>(null);
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
 
@@ -256,15 +255,16 @@ export function CheckoutPage() {
   if (booking.error || !booking.data) return <main className="container"><ErrorBox error={booking.error} /></main>;
   const b = booking.data;
   const isExpired = expired || b.status !== 'PENDING_PAYMENT' || (b.holdExpiresAt && new Date(b.holdExpiresAt) < new Date());
-  const balance = wallet.data?.balance ?? 0;
-  const walletCovers = balance >= b.total;
+  const inCinemaMinutes = settings?.booking.inCinemaHoldMinutes ?? 30;
 
-  const pay = async () => {
-    if (!method) return;
+  const pay = async (chosen = method) => {
+    if (!chosen) return;
     setBusy(true);
     try {
-      const res = await api.post<{ status: string; paymentId?: string; checkoutUrl?: string }>(`/bookings/${bookingId}/checkout`, { method });
-      if (res.status === 'CONFIRMED') {
+      const res = await api.post<{ status: string; paymentId?: string; checkoutUrl?: string }>(`/bookings/${bookingId}/checkout`, { method: chosen });
+      if (res.status === 'PAY_AT_CINEMA') {
+        await qc.invalidateQueries({ queryKey: ['booking', bookingId] });
+      } else if (res.status === 'CONFIRMED') {
         await qc.invalidateQueries();
         toast.show(t('checkout.paid'), 'ok');
         navigate(`/account/bookings/${bookingId}`);
@@ -288,10 +288,9 @@ export function CheckoutPage() {
     }
   };
 
-  const options: { id: 'MOCK' | 'SHAM_CASH' | 'WALLET'; title: string; note: string; disabled: boolean }[] = [
-    ...(methods.data?.online.includes('MOCK') ? [{ id: 'MOCK' as const, title: t('payment.MOCK'), note: t('checkout.mockNote'), disabled: false }] : []),
+  const options: { id: 'SHAM_CASH' | 'IN_CINEMA'; title: string; note: string; disabled: boolean }[] = [
     { id: 'SHAM_CASH', title: t('payment.SHAM_CASH'), note: methods.data?.shamCashOnlineConfigured ? t('checkout.shamNote') : t('checkout.shamUnavailable'), disabled: !methods.data?.shamCashOnlineConfigured },
-    { id: 'WALLET', title: t('payment.WALLET'), note: walletCovers ? t('checkout.walletBalance', { balance: money(balance) }) : t('checkout.walletInsufficient', { balance: money(balance) }), disabled: !walletCovers },
+    { id: 'IN_CINEMA', title: t('checkout.cinemaTitle'), note: t('checkout.cinemaNote', { minutes: inCinemaMinutes }), disabled: false },
   ];
 
   return (
@@ -315,6 +314,21 @@ export function CheckoutPage() {
         </div>
       ) : (
         <div className="booking-layout">
+          {b.payAtVenue ? (
+            <section className="panel stack">
+              <h3>{t('checkout.reservedTitle')}</h3>
+              <p className="muted">{t('checkout.reservedBody')}</p>
+              <dl className="kv">
+                <dt>{t('booking.number')}</dt>
+                <dd className="ltr">{b.bookingNumber}</dd>
+              </dl>
+              {methods.data?.shamCashOnlineConfigured && (
+                <button className="btn" disabled={busy} onClick={() => { setMethod('SHAM_CASH'); void pay('SHAM_CASH'); }}>
+                  {t('checkout.payOnlineInstead')}
+                </button>
+              )}
+            </section>
+          ) : (
           <section className="panel stack">
             <h3>{t('checkout.method')}</h3>
             <div className="pay-methods" role="radiogroup" aria-label={t('checkout.method')}>
@@ -338,12 +352,10 @@ export function CheckoutPage() {
               ))}
             </div>
             <p className="faint" style={{ fontSize: 'var(--step--1)' }}>
-              {t('checkout.walletRule')}
-            </p>
-            <p className="faint" style={{ fontSize: 'var(--step--1)' }}>
               {i18n.language === 'ar' ? settings?.booking.ticketPolicyAr : settings?.booking.ticketPolicyEn}
             </p>
           </section>
+          )}
           <aside className="panel summary stack">
             <h3>{movieTitle(b.showtime.movie)}</h3>
             <div className="muted">
@@ -357,9 +369,11 @@ export function CheckoutPage() {
               ))}
             </div>
             <PriceLines q={{ ...b, appliedDiscount: b.promoCode ? { kind: 'PROMO_CODE', label: b.promoCode.code, type: '', value: 0, amount: b.discountAmount } : b.discount ? { kind: 'DISCOUNT', label: localized(b.discount, 'name'), type: '', value: 0, amount: b.discountAmount } : null }} />
-            <button className="btn primary lg block" disabled={!method || busy} onClick={pay}>
-              {t('checkout.payNow', { amount: money(b.total) })}
+            {!b.payAtVenue && (
+            <button className="btn primary lg block" disabled={!method || busy} onClick={() => pay()}>
+              {method === 'IN_CINEMA' ? t('checkout.reserve') : t('checkout.payNow', { amount: money(b.total) })}
             </button>
+            )}
             <button className="btn ghost block" onClick={release}>
               {t('checkout.releaseSeats')}
             </button>
@@ -378,56 +392,6 @@ interface CheckoutInfo {
   bookingId: string;
   bookingNumber: string;
   holdExpiresAt: string | null;
-}
-
-/** Simulated hosted payment page of the development mock provider. */
-export function MockGatewayPage() {
-  const { t } = useTranslation();
-  const { paymentId = '' } = useParams();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const info = useQuery({ queryKey: ['payment-checkout', paymentId], queryFn: () => api.get<CheckoutInfo>(`/payments/${paymentId}/checkout`) });
-  const [busy, setBusy] = useState(false);
-  if (info.isLoading) return <Spinner />;
-  if (info.error || !info.data) return <main className="container"><ErrorBox error={info.error} /></main>;
-  const p = info.data;
-  const finish = async (outcome: 'APPROVED' | 'DECLINED') => {
-    setBusy(true);
-    try {
-      await api.post(`/payments/${paymentId}/mock/complete`, { outcome });
-      navigate(`/checkout/return/${paymentId}`, { replace: true });
-    } catch (e) {
-      toast.error(e);
-      setBusy(false);
-    }
-  };
-  return (
-    <main className="container auth-wrap">
-      <div className="panel auth-card stack" style={{ background: '#f4f1f6', color: '#1d1420', borderColor: '#d9cfe0' }}>
-        <div className="row between">
-          <strong>{t('mockGateway.title')}</strong>
-          <span className="badge" style={{ color: '#5d4a66', borderColor: '#cbbcd3' }}>
-            {t('mockGateway.testMode')}
-          </span>
-        </div>
-        <p style={{ color: '#5d4a66' }}>{t('mockGateway.explain')}</p>
-        <dl className="kv">
-          <dt>{t('booking.number')}</dt>
-          <dd className="ltr">{p.bookingNumber}</dd>
-          <dt>{t('checkout.total')}</dt>
-          <dd>
-            <strong>{money(p.amount)}</strong>
-          </dd>
-        </dl>
-        <button className="btn primary lg block" disabled={busy || p.status !== 'PENDING'} onClick={() => finish('APPROVED')}>
-          {t('mockGateway.approve')}
-        </button>
-        <button className="btn block" style={{ color: '#1d1420', background: '#fff' }} disabled={busy || p.status !== 'PENDING'} onClick={() => finish('DECLINED')}>
-          {t('mockGateway.decline')}
-        </button>
-      </div>
-    </main>
-  );
 }
 
 /** Return URL: asks the backend to verify the payment with the provider before showing tickets. */

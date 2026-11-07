@@ -49,9 +49,14 @@ export class BestSeatsQueryDto {
 }
 
 export class CheckoutDto {
-  @ApiProperty({ enum: ['MOCK', 'SHAM_CASH', 'WALLET'], description: 'Wallet must cover 100% of the total; no mixing' })
-  @IsIn(['MOCK', 'SHAM_CASH', 'WALLET'])
-  method!: 'MOCK' | 'SHAM_CASH' | 'WALLET';
+  @ApiProperty({ enum: ['SHAM_CASH', 'IN_CINEMA'], description: 'Pay online with Sham Cash, or reserve the seats and pay at the cinema' })
+  @IsIn(['SHAM_CASH', 'IN_CINEMA'])
+  method!: 'SHAM_CASH' | 'IN_CINEMA';
+}
+
+export class ConfirmCashDto {
+  @ApiProperty({ enum: ['CASH', 'SHAM_CASH'] }) @IsIn(['CASH', 'SHAM_CASH']) paymentMethod!: 'CASH' | 'SHAM_CASH';
+  @ApiPropertyOptional({ description: 'Sham Cash transaction reference' }) @IsOptional() @IsString() @MaxLength(120) externalRef?: string;
 }
 
 export class BoxOfficeBookingDto extends SeatSelectionDto {

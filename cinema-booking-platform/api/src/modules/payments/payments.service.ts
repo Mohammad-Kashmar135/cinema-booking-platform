@@ -6,7 +6,6 @@ import { AppError } from '../../common/errors/app-error';
 import { PrismaService, Tx } from '../../prisma/prisma.service';
 import { AuditService } from '../audit-log/audit.service';
 import { WalletService } from '../wallet/wallet.service';
-import { MockOutcome, MockPaymentGateway } from './gateway/mock.gateway';
 import type { PaymentGateway, VerificationResult } from './gateway/payment-gateway';
 import { ShamCashGateway } from './gateway/sham-cash.gateway';
 
@@ -29,7 +28,6 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly wallet: WalletService,
     private readonly audit: AuditService,
-    private readonly mock: MockPaymentGateway,
     private readonly shamCash: ShamCashGateway,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -40,25 +38,22 @@ export class PaymentsService {
   }
 
   gateway(method: PaymentMethod): PaymentGateway {
-    if (method === 'MOCK') return this.mock;
     if (method === 'SHAM_CASH') return this.shamCash;
     throw AppError.badRequest('PAYMENT_METHOD_INVALID', 'Not an online payment method');
   }
 
   availableMethods() {
     return {
-      online: [
-        ...(this.mock.enabled ? ['MOCK'] : []),
-        ...(this.shamCash.enabled ? ['SHAM_CASH'] : []),
-        'WALLET',
-      ],
+      // Customers either pay online with Sham Cash or reserve and pay at the cinema.
+      online: this.shamCash.enabled ? ['SHAM_CASH'] : [],
+      inCinema: true,
       boxOffice: ['CASH', 'SHAM_CASH'],
       shamCashOnlineConfigured: this.shamCash.enabled,
     };
   }
 
   /** Creates a PENDING online payment and a provider checkout session. */
-  async startOnline(booking: { id: string; bookingNumber: string; total: number; customerName: string; customerEmail: string | null; customerPhone: string | null }, method: 'MOCK' | 'SHAM_CASH') {
+  async startOnline(booking: { id: string; bookingNumber: string; total: number; customerName: string; customerEmail: string | null; customerPhone: string | null }, method: 'SHAM_CASH') {
     const gateway = this.gateway(method);
     if (!gateway.enabled) throw AppError.unavailable('PAYMENT_PROVIDER_NOT_CONFIGURED', `${method} payments are not available`);
     // Earlier pending attempts stay PENDING: the provider may still complete them, in which case
@@ -84,15 +79,6 @@ export class PaymentsService {
       await this.prisma.payment.update({ where: { id: payment.id }, data: { status: 'FAILED', failureReason: err instanceof Error ? err.message : String(err) } });
       throw err;
     }
-  }
-
-  /** Mock checkout page action (development/testing only). */
-  async completeMock(paymentId: string, outcome: MockOutcome) {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
-    if (!payment || payment.method !== 'MOCK' || !payment.providerRef) throw AppError.notFound('PAYMENT_NOT_FOUND', 'Payment not found');
-    if (payment.status !== 'PENDING') throw AppError.conflict('PAYMENT_NOT_PENDING', 'Payment is no longer pending');
-    const payload = this.mock.complete(payment.providerRef, payment.amount, outcome);
-    return this.prisma.payment.update({ where: { id: paymentId }, data: { providerPayload: payload as Prisma.InputJsonValue } });
   }
 
   /**

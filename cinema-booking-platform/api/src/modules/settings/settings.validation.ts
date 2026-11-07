@@ -42,6 +42,7 @@ export function validateSettingsGroup(group: SettingsGroup, value: PlatformSetti
       break;
     case 'booking':
       intIn('booking.holdMinutes', v.holdMinutes, 1, 60);
+      intIn('booking.inCinemaHoldMinutes', v.inCinemaHoldMinutes, 5, 240);
       intIn('booking.maxSeatsPerBooking', v.maxSeatsPerBooking, 1, 50);
       intIn('booking.bookingCutoffMinutes', v.bookingCutoffMinutes, 0, 240);
       intIn('booking.defaultCleaningBufferMinutes', v.defaultCleaningBufferMinutes, 0, 120);

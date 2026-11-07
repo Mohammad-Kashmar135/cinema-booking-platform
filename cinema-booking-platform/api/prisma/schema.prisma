@@ -599,6 +599,8 @@ model Booking {
   customerPhone      String?             @db.VarChar(20)
   customerEmail      String?             @db.VarChar(254)
   holdExpiresAt      DateTime?
+  /// Customer chose to pay at the cinema: seats are held until holdExpiresAt and staff confirm the cash payment.
+  payAtVenue         Boolean             @default(false)
   currency           String              @default("SYP") @db.VarChar(3)
   subtotal           Int
   discountAmount     Int                 @default(0)
@@ -633,6 +635,7 @@ model Booking {
   @@index([userId, createdAt])
   @@index([showtimeId, status])
   @@index([status, holdExpiresAt])
+  @@index([payAtVenue, status, holdExpiresAt])
   @@index([customerPhone])
   @@index([customerEmail])
   @@map("bookings")

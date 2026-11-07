@@ -6,7 +6,9 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap';
 import { APP_CONFIG, AppConfig } from '../src/config/configuration';
 import { DEFAULT_HALL_LAYOUT } from '../src/modules/halls/layout';
+import { ShamCashGateway } from '../src/modules/payments/gateway/sham-cash.gateway';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { fakeGateway } from './fake-gateway';
 
 export interface Ctx {
   app: NestExpressApplication;
@@ -15,7 +17,7 @@ export interface Ctx {
 }
 
 export async function createApp(): Promise<Ctx> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(ShamCashGateway).useValue(fakeGateway).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: ['error'] });
   configureApp(app, app.get<AppConfig>(APP_CONFIG));
   await app.init();
@@ -88,12 +90,18 @@ export async function createScenario(ctx: Ctx, saToken: string, opts: { startsIn
   return { hallId: hall.body.id as string, movieId: movie.body.id as string, showtimeId: st.body.id as string, formatId: format, seats, startsAt };
 }
 
-/** Full online purchase with the mock provider. */
+/** Ends an online payment the way the (fake) provider would: the backend still verifies it itself. */
+export async function settlePayment(ctx: Ctx, paymentId: string, outcome: 'SUCCEEDED' | 'FAILED') {
+  const p = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+  fakeGateway.settle(p.providerRef!, outcome);
+}
+
+/** Full online purchase through the fake Sham Cash provider. */
 export async function buySeats(ctx: Ctx, token: string, showtimeId: string, seatIds: string[]) {
   const hold = await ctx.http.post('/api/bookings').set(auth(token)).send({ showtimeId, seatIds });
   if (hold.status !== 201) throw new Error(`hold failed ${hold.status} ${JSON.stringify(hold.body)}`);
-  const co = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(token)).send({ method: 'MOCK' });
-  await ctx.http.post(`/api/payments/${co.body.paymentId}/mock/complete`).set(auth(token)).send({ outcome: 'APPROVED' });
+  const co = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(token)).send({ method: 'SHAM_CASH' });
+  await settlePayment(ctx, co.body.paymentId, 'SUCCEEDED');
   const v = await ctx.http.post(`/api/bookings/${hold.body.id}/payments/${co.body.paymentId}/verify`).set(auth(token));
   if (v.body.status !== 'CONFIRMED') throw new Error(`purchase failed ${JSON.stringify(v.body)}`);
   return v.body.booking;

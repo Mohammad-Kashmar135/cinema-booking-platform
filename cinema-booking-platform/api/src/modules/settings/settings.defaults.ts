@@ -23,6 +23,8 @@ export interface PlatformSettings {
   fees: { serviceFee: FeeConfig; tax: FeeConfig };
   booking: {
     holdMinutes: number;
+    /** How long seats stay held for a customer who chose "pay at the cinema". */
+    inCinemaHoldMinutes: number;
     maxSeatsPerBooking: number;
     bookingCutoffMinutes: number;
     defaultCleaningBufferMinutes: number;
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   },
   booking: {
     holdMinutes: 10,
+    inCinemaHoldMinutes: 30,
     maxSeatsPerBooking: 10,
     bookingCutoffMinutes: 15,
     defaultCleaningBufferMinutes: 20,

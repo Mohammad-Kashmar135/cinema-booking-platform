@@ -1,4 +1,4 @@
-import { auth, buySeats, createApp, createScenario, createVerifiedCustomer, Ctx, loginSuperAdmin } from './helpers';
+import { auth, buySeats, createApp, createScenario, createStaff, createVerifiedCustomer, Ctx, loginSuperAdmin, settlePayment } from './helpers';
 
 describe('Seat selection, holds, payments and tickets (e2e)', () => {
   let ctx: Ctx;
@@ -90,7 +90,7 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     const bookings = ctx.app.get((await import('../src/modules/bookings/bookings.service')).BookingsService);
     await bookings.expireDueHolds();
     expect((await ctx.prisma.booking.findUniqueOrThrow({ where: { id: hold.body.id } })).status).toBe('EXPIRED');
-    const late = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'MOCK' });
+    const late = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'SHAM_CASH' });
     expect(late.body.code).toBe('HOLD_EXPIRED');
     const other = await createVerifiedCustomer(ctx);
     expect((await ctx.http.post('/api/bookings').set(auth(other.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A5] })).status).toBe(201);
@@ -126,20 +126,14 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     const pending = await ctx.http.post(`/api/bookings/${hold.body.id}/payments/${co.body.paymentId}/verify`).set(auth(c.token));
     expect(pending.body.status).toBe('PENDING');
 
-    // Tampering with the stored provider result is detected by the signature check.
-    await ctx.prisma.payment.update({ where: { id: co.body.paymentId }, data: { providerPayload: { state: 'APPROVED', amount: hold.body.total, signature: 'forged' } } });
-    const forged = await ctx.http.post(`/api/bookings/${hold.body.id}/payments/${co.body.paymentId}/verify`).set(auth(c.token));
-    expect(forged.body.status).toBe('FAILED');
-    expect(await ctx.prisma.ticket.count({ where: { bookingId: hold.body.id } })).toBe(0);
-
-    const co2 = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'MOCK' });
-    await ctx.http.post(`/api/payments/${co2.body.paymentId}/mock/complete`).set(auth(c.token)).send({ outcome: 'DECLINED' });
+    const co2 = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'SHAM_CASH' });
+    await settlePayment(ctx, co2.body.paymentId, 'FAILED');
     const declined = await ctx.http.post(`/api/bookings/${hold.body.id}/payments/${co2.body.paymentId}/verify`).set(auth(c.token));
     expect(declined.body.status).toBe('FAILED');
     expect(await ctx.prisma.ticket.count({ where: { bookingId: hold.body.id } })).toBe(0);
 
-    const co3 = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'MOCK' });
-    await ctx.http.post(`/api/payments/${co3.body.paymentId}/mock/complete`).set(auth(c.token)).send({ outcome: 'APPROVED' });
+    const co3 = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'SHAM_CASH' });
+    await settlePayment(ctx, co3.body.paymentId, 'SUCCEEDED');
     const ok = await ctx.http.post(`/api/bookings/${hold.body.id}/payments/${co3.body.paymentId}/verify`).set(auth(c.token));
     expect(ok.body.status).toBe('CONFIRMED');
     expect(ok.body.booking.tickets).toHaveLength(1);
@@ -166,19 +160,75 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     expect((await ctx.http.get(`/api/tickets/booking/${booking.id}`).set(auth(stranger.token))).status).toBe(404);
   });
 
-  it('pays with the wallet only when it covers 100% of the total', async () => {
+  it('lets a customer reserve and pay at the cinema; staff confirm the cash and tickets are issued', async () => {
     const c = await createVerifiedCustomer(ctx);
     const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C50] });
-    const poor = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'WALLET' });
-    expect(poor.status).toBe(400);
-    expect(poor.body.code).toBe('WALLET_INSUFFICIENT');
+    const res = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' });
+    expect(res.body.status).toBe('PAY_AT_CINEMA');
+    const row = await ctx.prisma.booking.findUniqueOrThrow({ where: { id: hold.body.id } });
+    expect(row.payAtVenue).toBe(true);
+    // ~30 minutes (default setting), not the 10-minute online hold.
+    const mins = (row.holdExpiresAt!.getTime() - Date.now()) / 60_000;
+    expect(mins).toBeGreaterThan(28);
+    expect(mins).toBeLessThanOrEqual(30);
 
-    await ctx.http.post(`/api/wallet/users/${c.id}/adjust`).set(auth(sa)).send({ amount: 100_000, reason: 'Goodwill credit' });
-    const paid = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'WALLET' });
-    expect(paid.body.status).toBe('CONFIRMED');
-    const wallet = await ctx.http.get('/api/wallet').set(auth(c.token));
-    expect(wallet.body.balance).toBe(100_000 - hold.body.total);
-    expect(wallet.body.ledger.items.map((i: { type: string }) => i.type)).toEqual(['DEBIT', 'ADJUSTMENT']);
+    // Customers cannot confirm their own cash payment.
+    expect((await ctx.http.post(`/api/box-office/bookings/${hold.body.id}/confirm-cash`).set(auth(c.token)).send({ paymentMethod: 'CASH' })).status).toBe(403);
+
+    const staff = await createStaff(ctx, sa);
+    const queue = await ctx.http.get('/api/box-office/awaiting-payment').set(auth(staff.token));
+    expect(queue.body.map((b: { id: string }) => b.id)).toContain(hold.body.id);
+
+    const confirmed = await ctx.http.post(`/api/box-office/bookings/${hold.body.id}/confirm-cash`).set(auth(staff.token)).send({ paymentMethod: 'CASH' });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.status).toBe('CONFIRMED');
+    expect(confirmed.body.tickets).toHaveLength(1);
+    const again = await ctx.http.post(`/api/box-office/bookings/${hold.body.id}/confirm-cash`).set(auth(staff.token)).send({ paymentMethod: 'CASH' });
+    expect(again.status).toBe(409);
+  });
+
+  it('releases unpaid pay-at-the-cinema holds after the deadline', async () => {
+    const c = await createVerifiedCustomer(ctx);
+    const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C51] });
+    await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' });
+    await ctx.prisma.booking.update({ where: { id: hold.body.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
+    const bookings = ctx.app.get((await import('../src/modules/bookings/bookings.service')).BookingsService);
+    await bookings.expireDueHolds();
+    expect((await ctx.prisma.booking.findUniqueOrThrow({ where: { id: hold.body.id } })).status).toBe('EXPIRED');
+    const other = await createVerifiedCustomer(ctx);
+    expect((await ctx.http.post('/api/bookings').set(auth(other.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C51] })).status).toBe(201);
+  });
+
+  it('never double-sells a seat between a box-office sale and an online hold', async () => {
+    const staff = await createStaff(ctx, sa);
+    for (const label of ['C60', 'C61', 'C62', 'C63']) {
+      const c = await createVerifiedCustomer(ctx);
+      const [online, walkIn] = await Promise.all([
+        ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats[label]] }),
+        ctx.http.post('/api/box-office/bookings').set(auth(staff.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats[label]], customerName: 'Walk In', customerPhone: '0944123456', paymentMethod: 'CASH' }),
+      ]);
+      const statuses = [online.status, walkIn.status].sort();
+      expect(statuses).toEqual([201, 409]);
+      const active = await ctx.prisma.bookingSeat.count({ where: { showtimeId: sc.showtimeId, seatId: sc.seats[label], status: { in: ['HELD', 'SOLD'] } } });
+      expect(active).toBe(1);
+    }
+  });
+
+  it('does not expire a booking that was confirmed while the expiry job was running', async () => {
+    const c = await createVerifiedCustomer(ctx);
+    const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C64] });
+    await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' });
+    const staff = await createStaff(ctx, sa);
+    await ctx.prisma.booking.update({ where: { id: hold.body.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
+    const bookings = ctx.app.get((await import('../src/modules/bookings/bookings.service')).BookingsService);
+    await Promise.all([
+      bookings.expireDueHolds(),
+      ctx.http.post(`/api/box-office/bookings/${hold.body.id}/confirm-cash`).set(auth(staff.token)).send({ paymentMethod: 'CASH' }),
+    ]);
+    const final = await ctx.prisma.booking.findUniqueOrThrow({ where: { id: hold.body.id }, include: { seats: true } });
+    // Either the expiry won (seat released, booking expired) or the payment won (sold) — never a mix.
+    if (final.status === 'CONFIRMED') expect(final.seats.every((s) => s.status === 'SOLD')).toBe(true);
+    else expect(final.seats.every((s) => s.status !== 'SOLD')).toBe(true);
   });
 
   it('applies only the single best discount (no stacking) and enforces promo limits', async () => {
@@ -205,8 +255,8 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     const hold = await ctx.http.post('/api/bookings').set(auth(token)).send({ showtimeId: sc.showtimeId, seatIds, promoCode });
     expect(hold.status).toBe(201);
     expect(hold.body.promoCode.code).toBe(promoCode);
-    const co = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(token)).send({ method: 'MOCK' });
-    await ctx.http.post(`/api/payments/${co.body.paymentId}/mock/complete`).set(auth(token)).send({ outcome: 'APPROVED' });
+    const co = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(token)).send({ method: 'SHAM_CASH' });
+    await settlePayment(ctx, co.body.paymentId, 'SUCCEEDED');
     const v = await ctx.http.post(`/api/bookings/${hold.body.id}/payments/${co.body.paymentId}/verify`).set(auth(token));
     expect(v.body.status).toBe('CONFIRMED');
   }

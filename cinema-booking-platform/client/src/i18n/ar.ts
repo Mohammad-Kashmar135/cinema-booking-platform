@@ -135,7 +135,6 @@ const ar: Dict = {
     failedTitle: 'فشل الدفع',
     holdLeft: 'المقاعد محجوزة لمدة',
     method: 'طريقة الدفع',
-    mockNote: 'بوابة دفع تجريبية (لبيئة التطوير فقط).',
     paid: 'تم تأكيد الدفع — تذاكرك جاهزة.',
     payNow: 'ادفع {{amount}}',
     pendingBody: 'بانتظار تأكيد الدفع من مزوّد الخدمة.',
@@ -155,20 +154,15 @@ const ar: Dict = {
     tryAgain: 'حاول مجدداً',
     verifying: 'جارٍ التحقق من الدفع…',
     viewBooking: 'عرض الحجز والتذاكر',
-    walletBalance: 'رصيد المحفظة: {{balance}}',
-    walletInsufficient: 'رصيد محفظتك ({{balance}}) لا يغطي كامل المبلغ.',
-    walletRule: 'يجب أن تغطي المحفظة 100% من قيمة الحجز، ولا يمكن دمجها مع طريقة دفع أخرى.',
+    cinemaNote: 'احجز مقاعدك الآن وادفع نقداً في شباك السينما خلال {{minutes}} دقيقة.',
+    cinemaTitle: 'الدفع في السينما',
+    payOnlineInstead: 'ادفع إلكترونياً عبر شام كاش بدلاً من ذلك',
+    reserve: 'احجز وادفع في السينما',
+    reservedBody: 'تم حجز مقاعدك. تعال إلى الشباك وأعطِ رقم الحجز وادفع قبل انتهاء الوقت، وإلا ستُحرَّر المقاعد.',
+    reservedTitle: 'تم حجز المقاعد — الدفع في السينما',
   },
 
-  mockGateway: {
-    approve: 'الموافقة على الدفع',
-    decline: 'رفض الدفع',
-    explain: 'هذه بوابة محاكاة تحل محل مزوّد دفع حقيقي. يتحقق الخادم من النتيجة قبل إصدار أي تذكرة.',
-    testMode: 'وضع الاختبار',
-    title: 'بوابة الدفع التجريبية',
-  },
-
-  payment: { MOCK: 'بطاقة تجريبية', CASH: 'نقداً', SHAM_CASH: 'شام كاش', WALLET: 'المحفظة' },
+  payment: { MOCK: 'بطاقة تجريبية (قديم)', CASH: 'نقداً', SHAM_CASH: 'شام كاش', WALLET: 'المحفظة (قديم)' },
   paymentStatus: {
     PENDING: 'قيد الانتظار',
     SUCCEEDED: 'ناجح',
@@ -389,6 +383,11 @@ const ar: Dict = {
   },
 
   boxOffice: {
+    awaitingTitle: 'بانتظار الدفع في السينما',
+    cashConfirmed: 'تم استلام الدفع للحجز {{number}} وإصدار التذاكر.',
+    dueBy: 'آخر موعد للدفع',
+    receivedCash: 'استلمت نقداً',
+    receivedSham: 'استلمت عبر شام كاش',
     customer: 'العميل',
     customerEmail: 'البريد الإلكتروني (اختياري)',
     customerName: 'الاسم الكامل',
@@ -699,7 +698,8 @@ const ar: Dict = {
     },
     fees: { serviceFee: 'رسوم الخدمة', tax: 'الضريبة' },
     booking: {
-      holdMinutes: 'مدة حجز المقاعد المؤقت (دقائق)',
+      holdMinutes: 'مدة حجز المقاعد المؤقت عند الدفع الإلكتروني (دقائق)',
+      inCinemaHoldMinutes: 'مدة حجز المقاعد عند الدفع في السينما (دقائق)',
       maxSeatsPerBooking: 'الحد الأقصى للمقاعد في الحجز',
       bookingCutoffMinutes: 'إغلاق الحجز الافتراضي (دقائق قبل البدء)',
       defaultCleaningBufferMinutes: 'فترة التنظيف الافتراضية (دقائق)',

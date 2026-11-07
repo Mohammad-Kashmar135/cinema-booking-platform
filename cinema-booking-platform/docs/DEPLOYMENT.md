@@ -71,8 +71,6 @@ The seed is idempotent: re-running it never duplicates data and never overwrites
 | `TRUST_PROXY` | `true` (correct client IPs for rate limiting and audit logs) |
 | `DATABASE_URL` | `postgresql://cinema:<password>@localhost:5432/cinema_booking?schema=public` |
 | `JWT_ACCESS_SECRET`, `OTP_SECRET` | ≥ 32 random characters each (startup fails otherwise) |
-| `PAYMENT_MOCK_ENABLED` | `false` |
-| `PAYMENT_MOCK_SECRET` | any random value (unused when the mock is disabled) |
 | `OTP_DEV_ECHO` | leave unset (ignored in production anyway) |
 | `SWAGGER_ENABLED` | `false` unless you want public API docs |
 | `SMTP_*`, `MAIL_FROM`, `SMS_*`, `SHAM_CASH_*`, `GOOGLE_CLIENT_ID` | see [INTEGRATIONS.md](INTEGRATIONS.md) |

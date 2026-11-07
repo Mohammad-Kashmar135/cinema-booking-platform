@@ -139,6 +139,7 @@ export interface Booking {
   customerPhone: string | null;
   customerEmail: string | null;
   holdExpiresAt: string | null;
+  payAtVenue?: boolean;
   subtotal: number;
   discountAmount: number;
   serviceFee: number;
@@ -191,7 +192,7 @@ export interface PublicSettings {
   };
   whatsapp: { enabled: boolean; number: string; messageEn: string; messageAr: string };
   fees: { serviceFee: { enabled: boolean; type: string; value: number }; tax: { enabled: boolean; type: string; value: number } };
-  booking: { holdMinutes: number; maxSeatsPerBooking: number; ticketPolicyEn: string; ticketPolicyAr: string };
+  booking: { holdMinutes: number; inCinemaHoldMinutes: number; maxSeatsPerBooking: number; ticketPolicyEn: string; ticketPolicyAr: string };
 }
 
 export interface Banner {

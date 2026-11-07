@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -10,6 +10,76 @@ import { api } from '../../lib/api';
 import { cinemaDay, dateTime, dayNum, money, movieTitle, nextDays, time, weekday } from '../../lib/format';
 import type { Booking, MapSeat, Quote, SeatMap as SeatMapData, Showtime } from '../../lib/types';
 import { PriceLines } from '../Booking';
+
+interface AwaitingBooking extends Booking {
+  showtime: Booking['showtime'];
+}
+
+/** Online reservations waiting for the customer to arrive and pay at the cinema. */
+function AwaitingPayment({ onChanged }: { onChanged: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const list = useQuery({ queryKey: ['awaiting-payment'], queryFn: () => api.get<AwaitingBooking[]>('/box-office/awaiting-payment'), refetchInterval: 10_000 });
+  if (!list.data?.length) return null;
+  const confirm = async (b: AwaitingBooking, paymentMethod: 'CASH' | 'SHAM_CASH') => {
+    setBusyId(b.id);
+    try {
+      await api.post(`/box-office/bookings/${b.id}/confirm-cash`, { paymentMethod });
+      toast.show(t('boxOffice.cashConfirmed', { number: b.bookingNumber }), 'ok');
+      await qc.invalidateQueries({ queryKey: ['awaiting-payment'] });
+      onChanged();
+    } catch (e) {
+      toast.error(e);
+      await qc.invalidateQueries({ queryKey: ['awaiting-payment'] });
+    } finally {
+      setBusyId(null);
+    }
+  };
+  return (
+    <section className="panel stack" style={{ marginBlockEnd: '1.5rem' }}>
+      <h3>{t('boxOffice.awaitingTitle')}</h3>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{t('booking.number')}</th>
+              <th>{t('boxOffice.customerName')}</th>
+              <th>{t('booking.seats')}</th>
+              <th>{t('checkout.total')}</th>
+              <th>{t('boxOffice.dueBy')}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.map((b) => (
+              <tr key={b.id}>
+                <td className="ltr">{b.bookingNumber}</td>
+                <td>
+                  {b.customerName}
+                  <br />
+                  <small className="muted ltr">{b.customerPhone}</small>
+                </td>
+                <td>{b.seats.map((s) => s.seatLabel).join(', ')}</td>
+                <td>{money(b.total)}</td>
+                <td>{b.holdExpiresAt ? <span className="num">{time(b.holdExpiresAt)}</span> : null}</td>
+                <td className="row">
+                  <button className="btn sm primary" disabled={busyId === b.id} onClick={() => confirm(b, 'CASH')}>
+                    {t('boxOffice.receivedCash')}
+                  </button>
+                  <button className="btn sm" disabled={busyId === b.id} onClick={() => confirm(b, 'SHAM_CASH')}>
+                    {t('boxOffice.receivedSham')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 /** Walk-in sales at the counter: showtime → seats (both levels) → customer → cash / Sham Cash. */
 export default function BoxOfficePage() {
@@ -27,7 +97,7 @@ export default function BoxOfficePage() {
   const [busy, setBusy] = useState(false);
 
   const showtimes = useQuery({ queryKey: ['bo-showtimes', day], queryFn: () => api.get<Showtime[]>(`/showtimes?date=${day}&days=1`) });
-  const map = useQuery({ queryKey: ['seatmap', showtimeId], queryFn: () => api.get<SeatMapData>(`/showtimes/${showtimeId}/seats`), enabled: Boolean(showtimeId), refetchInterval: 15_000 });
+  const map = useQuery({ queryKey: ['seatmap', showtimeId], queryFn: () => api.get<SeatMapData>(`/showtimes/${showtimeId}/seats`), enabled: Boolean(showtimeId), refetchInterval: 8_000 });
   const max = settings?.booking.maxSeatsPerBooking ?? 10;
 
   useEffect(() => {
@@ -100,6 +170,7 @@ export default function BoxOfficePage() {
           </Link>
         </div>
       )}
+      <AwaitingPayment onChanged={() => void map.refetch()} />
       <div className="day-strip" role="group" aria-label={t('movies.pickDay')}>
         {nextDays(7).map((d) => (
           <button key={d} className="day" aria-pressed={d === day} onClick={() => (setDay(d), setShowtimeId(null), setSelected(new Set()))}>

@@ -36,7 +36,7 @@ POST /api/auth/logout | /api/auth/logout-all
 GET  /api/showtimes/{id}/seats                                   seat map with states and prices
 POST /api/bookings/quote        { showtimeId, seatIds, promoCode? }   price preview (no hold)
 POST /api/bookings              { showtimeId, seatIds, promoCode? }   holds seats, starts the timer → booking PENDING_PAYMENT
-POST /api/bookings/{id}/checkout { method: "WALLET" | "MOCK" | "SHAM_CASH" }
+POST /api/bookings/{id}/checkout { method: "SHAM_CASH" | "IN_CINEMA" }   # IN_CINEMA = reserve ~30 min, pay at the box office
 POST /api/bookings/{id}/payments/{paymentId}/verify              server-side verification → CONFIRMED + tickets
 GET  /api/tickets/booking/{bookingId}  ·  /pdf                    tickets (one QR per seat)
 ```
@@ -246,7 +246,8 @@ _165 operations across 26 groups — generated from `docs/openapi.json`._
 | `POST` | `/api/payments/webhooks/sham-cash` | Public | Sham Cash asynchronous notification (signature-verified, re-verified server-side) |
 | `GET` | `/api/payments/{id}` | Bearer |  |
 | `GET` | `/api/payments/{id}/checkout` | Bearer | Checkout details for the hosted (mock) payment page — owner only |
-| `POST` | `/api/payments/{id}/mock/complete` | Bearer | Mock provider hosted page: approve or decline (development only) |
+| `GET` | `/api/box-office/awaiting-payment` | `box_office.sell` | Reservations waiting for payment at the cinema |
+| `POST` | `/api/box-office/bookings/{id}/confirm-cash` | `box_office.sell` | Collect cash / Sham Cash for a reservation and issue tickets |
 | `POST` | `/api/payments/{id}/refunds` | Bearer | Refund part or all of a payment (cumulative refunds capped at the payment amount) |
 
 ### permissions
