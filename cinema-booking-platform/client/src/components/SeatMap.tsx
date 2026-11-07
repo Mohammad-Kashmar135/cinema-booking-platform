@@ -44,13 +44,52 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
     const aisles = level.code === 'GROUND' ? Math.ceil(widest / GROUND_GROUP_SIZE) - 1 : 0;
     const fit = () => {
       const width = el.clientWidth - 110 - aisles * AISLE_PX; // two row labels (2.6rem each) + flex gaps + aisles
-      setSeatSize(Math.max(11, Math.min(26, Math.floor(width / widest) - 3)));
+      // On small screens seats never shrink below a comfortably tappable size; the row scrolls
+      // horizontally instead (the container below has overflow-x: auto).
+      const small = window.innerWidth <= 480;
+      const min = small ? 28 : 11;
+      const max = small ? 34 : 26;
+      setSeatSize(Math.max(min, Math.min(max, Math.floor(width / widest) - 3)));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
   }, [level]);
+
+  // Two-finger pinch zooms the seat map on touch devices; the scroller still pans normally with one finger.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let startDist = 0;
+    let startZoom = 1;
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        startDist = dist(e.touches);
+        startZoom = zoom;
+      }
+    };
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && startDist > 0) {
+        e.preventDefault();
+        setZoom(Math.max(0.7, Math.min(2, startZoom * (dist(e.touches) / startDist))));
+      }
+    };
+    const onEnd = () => {
+      startDist = 0;
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, [zoom]);
 
   const stats = (l: MapLevel) => {
     const seats = l.sections.flatMap((s) => s.seats);

@@ -300,36 +300,38 @@ export default function ScannerPage() {
       )}
       {syncReport && syncReport.conflicts > 0 && <div className="alert danger" style={{ marginBlockEnd: '1rem' }}>{t('scanner.conflictsFound', { count: syncReport.conflicts })}</div>}
       <div className="grid-2">
-        <section className="stack">
+        <section className={`stack scanner-pane ${running ? 'is-live' : ''}`}>
           <div className="scanner-view">
             <video ref={video} playsInline muted />
             {running && <div className="scanner-frame" aria-hidden="true" />}
             <canvas ref={canvas} hidden />
           </div>
-          {camError && <div className="alert danger">{camError}</div>}
-          <div className="row">
-            {running ? (
-              <button className="btn" onClick={stop}>
-                {t('scanner.stop')}
-              </button>
-            ) : (
-              <button className="btn primary lg" onClick={start}>
-                {t('scanner.start')}
-              </button>
-            )}
-            <span className="faint">{manifest ? t('scanner.manifest', { count: manifest.tickets.length, at: time(manifest.at) }) : t('scanner.noManifest')}</span>
+          <div className="scanner-controls">
+            {camError && <div className="alert danger">{camError}</div>}
+            <div className="row">
+              {running ? (
+                <button className="btn" onClick={stop}>
+                  {t('scanner.stop')}
+                </button>
+              ) : (
+                <button className="btn primary lg" onClick={start}>
+                  {t('scanner.start')}
+                </button>
+              )}
+              <span className="faint">{manifest ? t('scanner.manifest', { count: manifest.tickets.length, at: time(manifest.at) }) : t('scanner.noManifest')}</span>
+            </div>
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (manual.trim()) void handle(manual.trim());
+                setManual('');
+              }}
+            >
+              <input className="input ltr" style={{ flex: 1 }} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="CBT1:…" aria-label={t('scanner.manual')} />
+              <button className="btn">{t('scanner.check')}</button>
+            </form>
           </div>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (manual.trim()) void handle(manual.trim());
-              setManual('');
-            }}
-          >
-            <input className="input ltr" style={{ flex: 1 }} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="CBT1:…" aria-label={t('scanner.manual')} />
-            <button className="btn">{t('scanner.check')}</button>
-          </form>
         </section>
         <section className="stack">
           {view ? (

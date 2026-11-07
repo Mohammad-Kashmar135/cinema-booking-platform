@@ -108,6 +108,15 @@ export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => setOpen(false), [location.pathname]);
+  // Lock page scroll while the mobile drawer is open.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
   const isStaff = user?.isStaff;
   return (
     <header className="site-header">
@@ -119,6 +128,7 @@ export function Header() {
           {settings?.cinema.logoUrl ? <img src={mediaUrl(settings.cinema.logoUrl)} alt="" /> : <span className="bulb" aria-hidden="true" />}
           <span>{name || t('brand')}</span>
         </Link>
+        <button className={`nav-overlay ${open ? 'open' : ''}`} aria-hidden="true" tabIndex={-1} onClick={() => setOpen(false)} />
         <nav className={`nav ${open ? 'open' : ''}`} aria-label={t('nav.main')}>
           <NavLink to="/" end>
             {t('nav.home')}
@@ -128,6 +138,20 @@ export function Header() {
           <NavLink to="/support">{t('nav.support')}</NavLink>
           {isStaff && <NavLink to="/staff">{t('nav.staff')}</NavLink>}
           {user?.roles.includes('SUPER_ADMIN') && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
+          {user && (
+            <div className="nav-account">
+              <NavLink to="/account">{user.name.split(' ')[0]}</NavLink>
+              <button
+                className="btn ghost sm"
+                onClick={async () => {
+                  await logout();
+                  navigate('/');
+                }}
+              >
+                {t('nav.logout')}
+              </button>
+            </div>
+          )}
         </nav>
         <div className="header-tools">
           <ThemeToggle />
