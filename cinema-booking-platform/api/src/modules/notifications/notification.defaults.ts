@@ -97,7 +97,7 @@ export const DEFAULT_TEMPLATES: Record<Exclude<NotificationType, 'OTP_CODE'>, Te
 
 export const SAMPLE_VARS: Record<string, string> = {
   name: 'Lina',
-  cinema: 'Cinema City',
+  cinema: 'Salamiyah Cinema',
   link: 'http://localhost:5173/account/tickets',
   bookingNumber: 'CB-7KQ2M9XA',
   movie: 'Desert Echoes',

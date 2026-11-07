@@ -20,7 +20,7 @@ Base URL: `/api` (configurable with `API_PREFIX`). Interactive documentation: **
 ### Authentication flow
 
 ```http
-POST /api/auth/login                       { "identifier": "customer@cinema.local", "password": "Customer123" }
+POST /api/auth/login                       { "identifier": "customer@salamiyah.local", "password": "Customer123" }
 → 200 { "accessToken": "eyJ…", "accessTokenExpiresIn": 900, "user": { … } }      + Set-Cookie: cb_rt=…; HttpOnly; SameSite=Strict; Path=/api/auth
 
 POST /api/auth/refresh                     (cookie) + header X-Requested-With: XMLHttpRequest

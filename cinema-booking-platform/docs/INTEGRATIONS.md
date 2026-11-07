@@ -48,7 +48,7 @@ SMTP_PORT=587
 SMTP_SECURE=false            # true for port 465
 SMTP_USER=…
 SMTP_PASS=…
-MAIL_FROM="Cinema City <no-reply@your-domain>"
+MAIL_FROM="Salamiyah Cinema <no-reply@your-domain>"
 ```
 
 - Credentials exist **only** in environment variables — the admin dashboard shows whether SMTP is configured but never the values.
@@ -66,7 +66,7 @@ Implemented behind `SmsService` (`api/src/infrastructure/messaging/sms.service.t
 SMS_PROVIDER=http
 SMS_HTTP_URL=https://gateway.example.com/send
 SMS_HTTP_TOKEN=…
-SMS_SENDER=CinemaCity
+SMS_SENDER=Salamiyah
 ```
 
 If your provider expects a different payload or authentication scheme (query-string key, form encoding, Unicode flag for Arabic text), adapt `sendViaHttp()` — it is the only provider-specific code. Phone numbers are already normalised to E.164 (e.g. `+9639XXXXXXXX`). In V1, SMS is used for OTP only.

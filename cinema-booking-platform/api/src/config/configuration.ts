@@ -80,7 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       secure: bool(env.SMTP_SECURE, false),
       user: env.SMTP_USER || undefined,
       pass: env.SMTP_PASS || undefined,
-      from: env.MAIL_FROM ?? 'Cinema <no-reply@cinema.local>',
+      from: env.MAIL_FROM ?? 'Salamiyah Cinema <no-reply@salamiyah.local>',
     },
     sms: {
       provider: env.SMS_PROVIDER === 'http' ? 'http' : 'mock',

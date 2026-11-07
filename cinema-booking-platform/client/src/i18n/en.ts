@@ -5,7 +5,7 @@
  * `errors.*` mirrors the API's stable error `code` values.
  */
 const en = {
-  brand: 'Cinema',
+  brand: 'Salamiyah Cinema',
 
   nav: {
     home: 'Home',

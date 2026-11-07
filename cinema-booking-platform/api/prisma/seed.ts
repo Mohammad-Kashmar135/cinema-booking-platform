@@ -68,7 +68,7 @@ async function upsertUser(opts: { email: string; phone?: string; name: string; p
 }
 
 async function seedSuperAdmin() {
-  const email = (process.env.SEED_SUPERADMIN_EMAIL ?? 'superadmin@cinema.local').toLowerCase();
+  const email = (process.env.SEED_SUPERADMIN_EMAIL ?? 'superadmin@salamiyah.local').toLowerCase();
   const password = process.env.SEED_SUPERADMIN_PASSWORD;
   if (!password && isProd) throw new Error('SEED_SUPERADMIN_PASSWORD is required in production');
   const user = await upsertUser({
@@ -265,9 +265,9 @@ async function seedSamples(hallId: string, formatId: string) {
   });
 
   if (!isProd) {
-    await upsertUser({ email: 'clerk@cinema.local', name: 'Demo Staff', password: 'Staff12345', roles: [ROLES.STAFF_SCANNER] });
-    await upsertUser({ email: 'customer@cinema.local', phone: '+963944000111', name: 'Demo Customer', password: 'Customer123', roles: [ROLES.CUSTOMER] });
-    console.log('✔ demo accounts: clerk@cinema.local / Staff12345 (STAFF_SCANNER), customer@cinema.local / Customer123');
+    await upsertUser({ email: 'clerk@salamiyah.local', name: 'Demo Staff', password: 'Staff12345', roles: [ROLES.STAFF_SCANNER] });
+    await upsertUser({ email: 'customer@salamiyah.local', phone: '+963944000111', name: 'Demo Customer', password: 'Customer123', roles: [ROLES.CUSTOMER] });
+    console.log('✔ demo accounts: clerk@salamiyah.local / Staff12345 (STAFF_SCANNER), customer@salamiyah.local / Customer123');
   }
   console.log(`✔ sample catalogue: ${movies.length} movies, ${count} showtimes, 3 banners, promo WELCOME10`);
 }

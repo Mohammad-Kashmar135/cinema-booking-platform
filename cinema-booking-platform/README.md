@@ -161,9 +161,9 @@ Created only when `SEED_SAMPLE_DATA=true` (development):
 
 | Role | Login | Password |
 |---|---|---|
-| Super Admin | value of `SEED_SUPERADMIN_EMAIL` (default `superadmin@cinema.local`) | value of `SEED_SUPERADMIN_PASSWORD` |
-| Staff (Scanner & Box Office) | `clerk@cinema.local` | `Staff12345` |
-| Customer | `customer@cinema.local` | `Customer123` |
+| Super Admin | value of `SEED_SUPERADMIN_EMAIL` (default `superadmin@salamiyah.local`) | value of `SEED_SUPERADMIN_PASSWORD` |
+| Staff (Scanner & Box Office) | `clerk@salamiyah.local` | `Staff12345` |
+| Customer | `customer@salamiyah.local` | `Customer123` |
 
 In development, with no SMTP/SMS provider configured, messages go to a mock outbox in the API log, and with `OTP_DEV_ECHO=true` the OTP code is also returned in the API response (`devCode`) so you can complete verification flows. The echo is always disabled when `NODE_ENV=production`.
 

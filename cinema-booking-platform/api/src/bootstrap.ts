@@ -10,7 +10,7 @@ import { AppConfig } from './config/configuration';
 
 export function buildOpenApi(app: INestApplication, _config?: AppConfig): OpenAPIObject {
   const doc = new DocumentBuilder()
-    .setTitle('Cinema Booking Platform API')
+    .setTitle('Salamiyah Cinema API')
     .setDescription(
       'REST API for customers, box-office staff, scanners and administrators. Currency: SYP. ' +
         'Errors use a stable `code` field for localisation. Authenticate with `Authorization: Bearer <accessToken>`.',

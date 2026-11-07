@@ -39,21 +39,21 @@ export const CURRENCY = 'SYP' as const;
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
   cinema: {
-    nameEn: 'Cinema City',
-    nameAr: 'سينما المدينة',
+    nameEn: 'Salamiyah Cinema',
+    nameAr: 'سلمية سينما',
     logoUrl: null,
     addressEn: 'Main Street, Damascus, Syria',
     addressAr: 'الشارع الرئيسي، دمشق، سوريا',
     phone: '+963110000000',
-    email: 'info@cinema.local',
+    email: 'info@salamiyah.local',
     operatingHoursEn: 'Daily 12:00 – 24:00',
     operatingHoursAr: 'يومياً 12:00 – 24:00',
   },
   whatsapp: {
     enabled: true,
     number: '+963900000000',
-    messageEn: 'Hello, I need help with my booking.',
-    messageAr: 'مرحباً، أحتاج إلى مساعدة بخصوص حجزي.',
+    messageEn: 'Hello Salamiyah Cinema, I need help with my booking.',
+    messageAr: 'مرحباً سلمية سينما، أحتاج إلى مساعدة بخصوص حجزي.',
   },
   fees: {
     serviceFee: { enabled: true, type: 'FIXED', value: 2000 },
