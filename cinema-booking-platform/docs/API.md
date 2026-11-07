@@ -9,6 +9,7 @@ Base URL: `/api` (configurable with `API_PREFIX`). Interactive documentation: **
 | Format | JSON request and response bodies (`Content-Type: application/json`); uploads use `multipart/form-data` |
 | Authentication | `Authorization: Bearer <accessToken>` on every route not marked Public |
 | Language | Emails, PDF tickets and in-app notifications use the account's `preferredLanguage` (`ar` default, `en`), set with `PATCH /api/users/me`; API error messages are English and carry a stable `code` for clients to localise |
+| Theme | `preferredTheme` (`dark` \| `light`, nullable) on the user profile, set with `PATCH /api/users/me`. `null` means the browser decides (saved `localStorage` choice, else OS `prefers-color-scheme`); signing in on a new device applies the saved profile choice |
 | Currency | All amounts are integer **SYP** |
 | Percentages | Discount/fee `value` with `type: "PERCENTAGE"` is a whole percent (e.g. `15` = 15%) |
 | Dates | ISO 8601 in UTC (`2026-11-07T10:00:00.000Z`); day filters are interpreted in the cinema timezone |

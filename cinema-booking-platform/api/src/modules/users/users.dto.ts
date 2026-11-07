@@ -9,6 +9,7 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 export class UpdateProfileDto {
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @Length(2, 120) name?: string;
   @ApiPropertyOptional({ enum: ['ar', 'en'] }) @IsOptional() @IsIn(['ar', 'en']) preferredLanguage?: 'ar' | 'en';
+  @ApiPropertyOptional({ enum: ['dark', 'light'] }) @IsOptional() @IsIn(['dark', 'light']) preferredTheme?: 'dark' | 'light';
 }
 
 export class ChangeEmailDto {

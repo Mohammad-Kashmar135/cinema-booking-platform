@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './app/auth';
 import { useCinemaName, usePublicSettings } from './app/settings';
+import { ThemeProvider } from './app/theme';
 import { ToastProvider } from './app/toast';
 import { ApiError } from './lib/api';
 import './i18n';
@@ -38,8 +39,10 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <ToastProvider>
           <AuthProvider>
-            <DocumentTitle />
-            <App />
+            <ThemeProvider>
+              <DocumentTitle />
+              <App />
+            </ThemeProvider>
           </AuthProvider>
         </ToastProvider>
       </BrowserRouter>

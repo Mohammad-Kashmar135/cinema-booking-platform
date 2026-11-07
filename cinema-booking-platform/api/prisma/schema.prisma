@@ -27,6 +27,11 @@ enum Language {
   en
 }
 
+enum ThemePreference {
+  dark
+  light
+}
+
 enum OtpChannel {
   EMAIL
   SMS
@@ -221,6 +226,8 @@ model User {
   googleId          String?    @unique
   avatarUrl         String?
   preferredLanguage Language   @default(ar)
+  /// null = no saved choice (the browser keeps its own)
+  preferredTheme    ThemePreference?
   status            UserStatus @default(ACTIVE)
   statusReason      String?
   statusChangedAt   DateTime?

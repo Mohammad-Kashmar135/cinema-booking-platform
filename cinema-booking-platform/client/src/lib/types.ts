@@ -13,6 +13,7 @@ export interface Profile {
   phone: string | null;
   avatarUrl: string | null;
   preferredLanguage: 'ar' | 'en';
+  preferredTheme?: 'dark' | 'light' | null;
   emailVerified: boolean;
   phoneVerified: boolean;
   hasPassword: boolean;

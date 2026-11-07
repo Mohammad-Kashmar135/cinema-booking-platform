@@ -34,12 +34,12 @@ export class UsersService {
 
   async updateProfile(user: AuthUser, dto: UpdateProfileDto) {
     const before = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
-    await this.prisma.user.update({ where: { id: user.id }, data: { name: dto.name, preferredLanguage: dto.preferredLanguage } });
+    await this.prisma.user.update({ where: { id: user.id }, data: { name: dto.name, preferredLanguage: dto.preferredLanguage, preferredTheme: dto.preferredTheme } });
     this.audit.recordAsync({
       action: 'user.update_profile',
       entity: 'User',
       entityId: user.id,
-      oldValues: { name: before.name, preferredLanguage: before.preferredLanguage },
+      oldValues: { name: before.name, preferredLanguage: before.preferredLanguage, preferredTheme: before.preferredTheme },
       newValues: dto,
     });
     return this.profile(user.id);

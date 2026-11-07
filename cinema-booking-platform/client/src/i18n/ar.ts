@@ -4,6 +4,8 @@ import type { Dict } from './en';
 const ar: Dict = {
   brand: 'سلمية سينما',
 
+  theme: { dark: 'التبديل إلى الوضع الداكن', light: 'التبديل إلى الوضع الفاتح' },
+
   nav: {
     home: 'الرئيسية',
     movies: 'الأفلام',

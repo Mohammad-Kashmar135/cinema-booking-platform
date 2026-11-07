@@ -344,7 +344,7 @@ export function TicketCard({ ticket }: { ticket: Ticket }) {
             <b className="ltr">{ticket.seat}</b>
           </div>
         </div>
-        <small style={{ color: '#7a6a70' }}>
+        <small style={{ color: 'var(--paper-muted)' }}>
           {t('booking.number')} <span className="ltr">{ticket.bookingNumber}</span>
         </small>
       </div>

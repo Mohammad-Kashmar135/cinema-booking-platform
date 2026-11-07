@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../app/auth';
 import { useCinemaName, usePublicSettings } from '../app/settings';
+import { useTheme } from '../app/theme';
 import { setLanguage } from '../i18n';
 import { api, mediaUrl } from '../lib/api';
 import { dateTime } from '../lib/format';
@@ -27,6 +28,27 @@ function LanguageSwitch() {
       <span className="lang-short" aria-hidden="true">
         {next === 'en' ? 'EN' : 'ع'}
       </span>
+    </button>
+  );
+}
+
+function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  const { t } = useTranslation();
+  return (
+    <button className="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? t('theme.light') : t('theme.dark')} title={theme === 'dark' ? t('theme.light') : t('theme.dark')}>
+      {theme === 'dark' ? (
+        // Sun icon — switch to light
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+      ) : (
+        // Moon icon — switch to dark
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+        </svg>
+      )}
     </button>
   );
 }
@@ -108,6 +130,7 @@ export function Header() {
           {user?.roles.includes('SUPER_ADMIN') && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
         </nav>
         <div className="header-tools">
+          <ThemeToggle />
           <LanguageSwitch />
           {user ? (
             <>

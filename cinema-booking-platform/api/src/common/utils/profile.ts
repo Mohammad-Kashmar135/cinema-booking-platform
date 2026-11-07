@@ -21,6 +21,7 @@ export function toProfile(u: UserWithAccess) {
     phone: u.phone,
     avatarUrl: u.avatarUrl,
     preferredLanguage: u.preferredLanguage,
+    preferredTheme: u.preferredTheme,
     emailVerified: Boolean(u.emailVerifiedAt),
     phoneVerified: Boolean(u.phoneVerifiedAt),
     hasPassword: Boolean(u.passwordHash),

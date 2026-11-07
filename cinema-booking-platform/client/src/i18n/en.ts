@@ -7,6 +7,8 @@
 const en = {
   brand: 'Salamiyah Cinema',
 
+  theme: { dark: 'Switch to dark mode', light: 'Switch to light mode' },
+
   nav: {
     home: 'Home',
     movies: 'Movies',
