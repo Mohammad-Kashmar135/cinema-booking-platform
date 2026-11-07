@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -6,6 +7,33 @@ import { api, mediaUrl, qs } from '../lib/api';
 import { cinemaDay, dayNum, localized, monthShort, nextDays, shortDate, time, weekday } from '../lib/format';
 import type { Genre, Movie, Paginated, Showtime } from '../lib/types';
 import { Empty, ErrorBox, Pagination, Poster, PosterCard, Spinner, StatusBadge } from '../components/ui';
+
+const gridVariants = { show: { transition: { staggerChildren: 0.035 } } };
+const cardVariants = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' as const } } };
+
+/** The results grid fades/rises in with a light stagger each time the filtered list changes. */
+function MovieGrid({ movies }: { movies: Movie[] }) {
+  const { t } = useTranslation();
+  const reduced = useReducedMotion();
+  if (reduced) {
+    return (
+      <div className="poster-grid">
+        {movies.map((m) => (
+          <PosterCard key={m.id} movie={m} meta={<>{t(`movieStatus.${m.status}`)} — {m.durationMinutes} {t('common.minutes')}</>} />
+        ))}
+      </div>
+    );
+  }
+  return (
+    <motion.div className="poster-grid" key={movies.map((m) => m.id).join(',')} initial="hidden" animate="show" variants={gridVariants}>
+      {movies.map((m) => (
+        <motion.div key={m.id} variants={cardVariants} whileHover={{ y: -4 }}>
+          <PosterCard movie={m} meta={<>{t(`movieStatus.${m.status}`)} — {m.durationMinutes} {t('common.minutes')}</>} />
+        </motion.div>
+      ))}
+    </motion.div>
+  );
+}
 
 export function MoviesPage() {
   const { t } = useTranslation();
@@ -73,11 +101,7 @@ export function MoviesPage() {
         </Empty>
       ) : (
         <>
-          <div className="poster-grid">
-            {movies.data.items.map((m) => (
-              <PosterCard key={m.id} movie={m} meta={<>{t(`movieStatus.${m.status}`)} — {m.durationMinutes} {t('common.minutes')}</>} />
-            ))}
-          </div>
+          <MovieGrid movies={movies.data.items} />
           <Pagination page={page} totalPages={movies.data.totalPages} onChange={(p) => setParams((prev) => { const n = new URLSearchParams(prev); n.set('page', String(p)); return n; })} />
         </>
       )}

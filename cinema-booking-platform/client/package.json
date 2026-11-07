@@ -16,13 +16,15 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.83.0",
+    "framer-motion": "^11.15.0",
     "i18next": "^25.3.2",
     "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-i18next": "^15.6.0",
-    "react-router-dom": "^7.7.0"
+    "react-router-dom": "^7.7.0",
+    "three": "^0.171.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",
@@ -31,6 +33,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
+    "@types/three": "^0.171.0",
     "@vitejs/plugin-react": "^5.0.0",
     "eslint": "^9.30.0",
     "eslint-plugin-react-hooks": "^5.2.0",

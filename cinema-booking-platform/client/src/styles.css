@@ -781,6 +781,25 @@ table.table {
   filter: saturate(1.1);
   transform: scale(1.04);
 }
+.hero-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.hero-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 640px), (prefers-reduced-motion: reduce) {
+  /* Skip the particle layer on small phones (GPU/battery) and when motion is reduced. */
+  .hero-scene {
+    display: none;
+  }
+}
 .hero::after {
   content: '';
   position: absolute;
