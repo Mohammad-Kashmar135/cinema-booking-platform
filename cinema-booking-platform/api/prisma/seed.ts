@@ -3,7 +3,7 @@
  * Repeatable seed (safe to run multiple times):
  *  - roles, permission catalogue and staff-role defaults
  *  - the Super Admin account (from SEED_SUPERADMIN_* env vars)
- *  - the 290-seat hall: Ground Floor A1–A80, B1–B80, C1–C80; Balcony D1-01–D1-17, D2-01–D2-17, D3-01–D3-16
+ *  - the 320-seat hall: Ground Floor A1–A90, B1–B90, C1–C90 (10 groups of 9 per row); Balcony D1-01–D1-17, D2-01–D2-17, D3-01–D3-16
  *  - the initial screening format (2D) with a higher Balcony price rule
  *  - default platform settings and notification templates
  *  - optional sample catalogue (SEED_SAMPLE_DATA=true): genres, movies, showtimes, banners, promo, demo accounts
@@ -95,10 +95,23 @@ async function seedHall() {
       }
     }
   }
+  // Idempotent top-up for halls created with an older layout (e.g. before the 90-seat rows): adds any
+  // missing seat by label and never deletes or renumbers existing ones. The Balcony is never touched.
+  const groundSections = await prisma.hallSection.findMany({ where: { level: { hallId: hall.id, code: 'GROUND' } }, include: { level: true } });
+  for (const level of expandLayout(DEFAULT_HALL_LAYOUT).filter((l) => l.code === 'GROUND')) {
+    for (const section of level.sections) {
+      const sec = groundSections.find((g) => g.code === section.code);
+      if (!sec) continue;
+      await prisma.seat.createMany({
+        data: section.seats.map((x) => ({ hallId: hall!.id, levelId: sec.levelId, sectionId: sec.id, label: x.label, number: x.number, sortOrder: x.sortOrder })),
+        skipDuplicates: true,
+      });
+    }
+  }
   const seats = await prisma.seat.count({ where: { hallId: hall.id } });
   const expected = layoutCapacity(DEFAULT_HALL_LAYOUT);
   if (seats !== expected) throw new Error(`Hall seat count mismatch: ${seats} != ${expected}`);
-  console.log(`✔ hall ${hall.code}: ${seats} seats (Ground 240 + Balcony 50)`);
+  console.log(`✔ hall ${hall.code}: ${seats} seats (Ground 270 + Balcony 50)`);
   return hall;
 }
 

@@ -15,14 +15,27 @@ export interface LevelSpec {
   sections: SectionSpec[];
 }
 
-/** ROW style → A1…A80; SECTION style → D1-01…D1-17. */
+/**
+ * Ground Floor rows are drawn as groups of this many seats side by side, with a visual aisle
+ * after every group (10 groups × 9 seats = 90 seats per row). Grouping is purely presentational:
+ * the group of a seat is derived from its row number, so no data model change is needed.
+ */
+export const GROUND_GROUP_SIZE = 9;
+
+/** 1-based group index of a seat number within a grouped row (seat 1–9 → group 1, 10–18 → group 2 …). */
+export function seatGroup(seatNumber: number, groupSize = GROUND_GROUP_SIZE): number {
+  return Math.floor((seatNumber - 1) / groupSize) + 1;
+}
+
+/** ROW style → A1…A90; SECTION style → D1-01…D1-17. */
 export function seatLabel(sectionCode: string, n: number, style: LabelStyle): string {
   return style === 'ROW' ? `${sectionCode}${n}` : `${sectionCode}-${String(n).padStart(2, '0')}`;
 }
 
 /**
- * The initial 290-seat hall: Ground Floor rows A–C × 80 (aisles between rows only) and a
- * Balcony split into sections D1 (17), D2 (17), D3 (16) with no internal aisles.
+ * The hall layout: Ground Floor rows A–C × 90 seats (10 groups of 9, an aisle after every group,
+ * 270 seats) and a Balcony split into sections D1 (17), D2 (17), D3 (16) with no internal aisles
+ * (50 seats) — 320 seats in total.
  */
 export const DEFAULT_HALL_LAYOUT: LevelSpec[] = [
   {
@@ -33,7 +46,7 @@ export const DEFAULT_HALL_LAYOUT: LevelSpec[] = [
       code: row,
       nameEn: `Row ${row}`,
       nameAr: `الصف ${row}`,
-      seatCount: 80,
+      seatCount: 90,
       labelStyle: 'ROW' as const,
     })),
   },

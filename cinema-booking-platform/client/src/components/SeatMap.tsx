@@ -3,6 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { localized, money } from '../lib/format';
 import type { MapLevel, MapSeat, SeatMap as SeatMapData } from '../lib/types';
 
+/** Ground Floor rows are drawn as groups of 9 seats with an aisle after each group (10 groups × 9 = 90). */
+const GROUND_GROUP_SIZE = 9;
+const AISLE_PX = 18;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 interface Props {
   map: SeatMapData;
   selected: Set<string>;
@@ -31,8 +41,9 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
     const el = scroller.current;
     if (!el || !level) return;
     const widest = Math.max(...level.sections.map((s) => s.seats.length));
+    const aisles = level.code === 'GROUND' ? Math.ceil(widest / GROUND_GROUP_SIZE) - 1 : 0;
     const fit = () => {
-      const width = el.clientWidth - 110; // two row labels (2.6rem each) + flex gaps
+      const width = el.clientWidth - 110 - aisles * AISLE_PX; // two row labels (2.6rem each) + flex gaps + aisles
       setSeatSize(Math.max(11, Math.min(26, Math.floor(width / widest) - 3)));
     };
     fit();
@@ -56,6 +67,7 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
 
   if (!level) return null;
   const size = Math.round(seatSize * zoom);
+  const grouped = level.code === 'GROUND';
 
   return (
     <div className="auditorium">
@@ -100,25 +112,34 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
           {level.sections.map((section, i) => (
             <div key={section.id} className={`seat-row ${i > 0 ? 'aisle-before' : ''}`}>
               <span className="row-label">{section.code}</span>
-              <div className="seats" role="group" aria-label={localized(section, 'name')}>
-                {section.seats.map((seat) => {
-                  const mine = ownHeld?.has(seat.id);
-                  const isSelected = selected.has(seat.id);
-                  const state = isSelected ? 'selected' : mine ? 'selected' : seat.state.toLowerCase();
-                  const clickable = !disabled && (seat.state === 'AVAILABLE' || isSelected || mine);
-                  return (
-                    <button
-                      key={seat.id}
-                      type="button"
-                      className={`seat ${state} ${seat.price > minPrice ? 'premium' : ''}`}
-                      disabled={!clickable}
-                      aria-pressed={isSelected}
-                      aria-label={t('seats.seatLabel', { label: seat.label, price: money(seat.price), state: t(`seatState.${isSelected ? 'SELECTED' : seat.state}`) })}
-                      title={`${seat.label} · ${money(seat.price)}`}
-                      onClick={() => onToggle(seat, level)}
-                    >
-                      {seat.number}
-                    </button>
+              <div className={`seats ${grouped ? 'grouped' : ''}`} role="group" aria-label={localized(section, 'name')}>
+                {(grouped ? chunk(section.seats, GROUND_GROUP_SIZE) : [section.seats]).map((group, gi) => {
+                  const buttons = group.map((seat) => {
+                    const mine = ownHeld?.has(seat.id);
+                    const isSelected = selected.has(seat.id);
+                    const state = isSelected ? 'selected' : mine ? 'selected' : seat.state.toLowerCase();
+                    const clickable = !disabled && (seat.state === 'AVAILABLE' || isSelected || mine);
+                    return (
+                      <button
+                        key={seat.id}
+                        type="button"
+                        className={`seat ${state} ${seat.price > minPrice ? 'premium' : ''}`}
+                        disabled={!clickable}
+                        aria-pressed={isSelected}
+                        aria-label={t('seats.seatLabel', { label: seat.label, price: money(seat.price), state: t(`seatState.${isSelected ? 'SELECTED' : seat.state}`) })}
+                        title={`${seat.label} · ${money(seat.price)}`}
+                        onClick={() => onToggle(seat, level)}
+                      >
+                        {seat.number}
+                      </button>
+                    );
+                  });
+                  return grouped ? (
+                    <div key={gi} className="seat-group" role="group" aria-label={t('seats.group', { n: gi + 1 })}>
+                      {buttons}
+                    </div>
+                  ) : (
+                    buttons
                   );
                 })}
               </div>

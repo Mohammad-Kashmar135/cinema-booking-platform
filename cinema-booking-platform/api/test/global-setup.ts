@@ -5,7 +5,7 @@ import { PrismaClient } from '@prisma/client';
 /**
  * Prepares the isolated E2E database: applies migrations, wipes all data (the audit-log
  * immutability trigger is disabled only for this test reset) and runs the core seed
- * (roles, permissions, Super Admin, 290-seat hall, format, settings) without sample data.
+ * (roles, permissions, Super Admin, 320-seat hall, format, settings) without sample data.
  */
 export default async function globalSetup(): Promise<void> {
   const url = process.env.TEST_DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/cinema_booking_test?schema=public';

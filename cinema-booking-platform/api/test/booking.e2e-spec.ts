@@ -14,14 +14,14 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     await ctx.app.close();
   });
 
-  it('exposes the 290-seat map split into Ground Floor and Balcony with balcony pricing', async () => {
+  it('exposes the 320-seat map split into Ground Floor (270) and Balcony (50) with balcony pricing', async () => {
     const res = await ctx.http.get(`/api/showtimes/${sc.showtimeId}/seats`);
     expect(res.status).toBe(200);
     const [ground, balcony] = res.body.levels;
     expect(ground.code).toBe('GROUND');
-    expect(ground.sections.map((s: { code: string; seats: unknown[] }) => [s.code, s.seats.length])).toEqual([['A', 80], ['B', 80], ['C', 80]]);
+    expect(ground.sections.map((s: { code: string; seats: unknown[] }) => [s.code, s.seats.length])).toEqual([['A', 90], ['B', 90], ['C', 90]]);
     expect(balcony.sections.map((s: { code: string; seats: unknown[] }) => [s.code, s.seats.length])).toEqual([['D1', 17], ['D2', 17], ['D3', 16]]);
-    expect(res.body.available).toBe(290);
+    expect(res.body.available).toBe(320);
     expect(ground.sections[0].seats[0].price).toBe(50_000);
   });
 
@@ -110,6 +110,10 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     expect(res.body.labels).toHaveLength(4);
     const nums = res.body.labels.map((l: string) => Number(l.slice(1)));
     expect(nums[3] - nums[0]).toBe(3);
+    // Middle row, inside one of the two centre groups (5 → seats 37–45, 6 → seats 46–54): never split by an aisle.
+    expect(res.body.labels.every((l: string) => l.startsWith('B'))).toBe(true);
+    expect(new Set(nums.map((n: number) => Math.floor((n - 1) / 9) + 1)).size).toBe(1);
+    expect([5, 6]).toContain(Math.floor((nums[0] - 1) / 9) + 1);
   });
 
   it('only issues tickets after backend payment verification (declined → no tickets)', async () => {

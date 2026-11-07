@@ -1031,6 +1031,13 @@ table.table {
   display: flex;
   gap: 3px;
 }
+.seats.grouped {
+  gap: 18px; /* the visual aisle between groups of 9 */
+}
+.seat-group {
+  display: flex;
+  gap: 3px;
+}
 .seat {
   --size: var(--seat-size, 22px);
   width: var(--size);

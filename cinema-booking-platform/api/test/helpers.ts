@@ -56,7 +56,7 @@ export async function createStaff(ctx: Ctx, saToken: string) {
 }
 
 /**
- * Creates an isolated hall (default 290-seat layout), a published bookable movie and one showtime.
+ * Creates an isolated hall (default 320-seat layout), a published bookable movie and one showtime.
  * Each test file gets its own hall so seat maps and overlap checks never interfere.
  */
 export async function createScenario(ctx: Ctx, saToken: string, opts: { startsInHours?: number; durationMinutes?: number } = {}) {

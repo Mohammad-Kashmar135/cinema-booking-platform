@@ -142,7 +142,7 @@ Design notes:
 
 - **Money** is stored as integer SYP (`Int`). All arithmetic is integer; percentages are floored to whole pounds.
 - **Price snapshots:** every `BookingSeat` stores its own `price` and the booking stores `subtotal`, `discountAmount`, `serviceFee`, `tax`, `total` and a JSON `priceSnapshot` (rules, discount candidate chosen, fee settings at the time). Later price or settings changes never alter existing bookings.
-- **Multi-hall ready:** halls, levels and sections are data, not code. The 290-seat layout is produced by `halls/layout.ts` and seeded; new halls can be added through the API.
+- **Multi-hall ready:** halls, levels and sections are data, not code. The 320-seat layout (Ground Floor 3 × 90 in groups of 9, Balcony 50) is produced by `halls/layout.ts` and seeded; new halls can be added through the API.
 - **Formats:** `ScreeningFormat` rows (2D seeded) carry a base price; 3D/IMAX/VIP are added as data.
 - **Times** are stored in UTC; "cinema-local" days (reports, reminders, the scanner's "today") are computed in `CINEMA_TIMEZONE` (default `Asia/Damascus`).
 

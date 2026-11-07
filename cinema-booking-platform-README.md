@@ -1,6 +1,6 @@
 # Cinema Booking Platform
 
-A production-oriented, full-stack cinema booking platform for a single cinema (one 290-seat hall at launch, multi-hall ready), priced in Syrian Pounds (SYP). Customers browse and book seats online; box-office staff sell walk-in tickets and process cancellations; scanner staff validate QR tickets at the door (including offline); administrators manage the catalogue, pricing, people and platform.
+A production-oriented, full-stack cinema booking platform for a single cinema (one 320-seat hall at launch, multi-hall ready), priced in Syrian Pounds (SYP). Customers browse and book seats online; box-office staff sell walk-in tickets and process cancellations; scanner staff validate QR tickets at the door (including offline); administrators manage the catalogue, pricing, people and platform.
 
 - **Backend:** NestJS 11 · TypeScript · PostgreSQL · Prisma 6 · REST + Swagger/OpenAPI · JWT + hashed refresh sessions · RBAC guards
 - **Frontend:** React 19 · Vite 7 · TypeScript · Arabic (default, RTL) and English (LTR)
@@ -30,7 +30,7 @@ A production-oriented, full-stack cinema booking platform for a single cinema (o
 |---|---|
 | **Seat map** | Level picker (Ground Floor / Balcony) → rows/sections → seats. States: Available, Selected, Held, Sold, Blocked. Cross-level selection, "best available" auto-pick, configurable max seats per booking, zoom, fit-to-width. |
 | **Concurrency** | Hold timer starts only when the customer proceeds to payment. A partial unique index makes a seat physically impossible to hold/sell twice per showtime; expired holds are released automatically every 30 s. |
-| **Hall** | 290 seats: Ground Floor A1–A80, B1–B80, C1–C80 (aisles between rows only); Balcony D1-01–D1-17, D2-01–D2-17, D3-01–D3-16 (no internal aisles). Admin seat blocking per showtime or across all showtimes. |
+| **Hall** | 320 seats: Ground Floor A1–A90, B1–B90, C1–C90 (270 seats, drawn as 10 groups of 9 with an aisle after each group); Balcony D1-01–D1-17, D2-01–D2-17, D3-01–D3-16 (no internal aisles). Admin seat blocking per showtime or across all showtimes. |
 | **Auth** | Email or phone + password, email & SMS OTP verification, passwordless OTP login, Google sign-in with verified-email account linking, forgot password, JWT access tokens + rotating hashed refresh sessions (httpOnly cookie) with reuse detection, sign-out-everywhere. |
 | **OTP security** | Single-use, expiring, HMAC-hashed codes; attempt limits; resend cooldown; per-route rate limiting; dev-only mock delivery when no provider is configured. |
 | **Accounts** | Profile (name, email, phone, avatar), password change, session list, OTP-confirmed account deletion with anonymisation that keeps legally required booking/payment records. |
@@ -126,7 +126,7 @@ cd api
 npm install                 # also generates the Prisma client
 npm run prisma:validate
 npm run db:migrate          # prisma migrate deploy
-npm run db:seed             # roles, permissions, Super Admin, 290-seat hall, 2D format, settings, templates (+ sample data)
+npm run db:seed             # roles, permissions, Super Admin, 320-seat hall, 2D format, settings, templates (+ sample data)
 
 cd ../client
 npm install
@@ -191,7 +191,7 @@ In development, with no SMTP/SMS provider configured, messages go to a mock outb
 
 | Suite | Scope | Result |
 |---|---|---|
-| API unit (Jest) | pricing & non-stacking discounts, best-available seats, hall layout (290 seats), RBAC guards, mock gateway signatures, backup encryption, utilities | ✅ passing |
+| API unit (Jest) | pricing & non-stacking discounts, best-available seats, hall layout (320 seats), RBAC guards, mock gateway signatures, backup encryption, utilities | ✅ passing |
 | API E2E (Jest + supertest, real PostgreSQL) | registration & OTP, login/refresh/logout, seat hold & concurrent double-booking, hold expiry, payment & ticket issuance, wallet, QR scanning & offline sync conflicts, RBAC, box-office sales & cancellation rules, refunds, showtime cancellation, audit immutability, backups/restore, maintenance | ✅ passing |
 | Client unit (Vitest) | AR/EN dictionary parity and placeholders, money/date formatting | ✅ passing |
 

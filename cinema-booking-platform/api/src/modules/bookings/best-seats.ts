@@ -1,3 +1,5 @@
+import { seatGroup } from '../halls/layout';
+
 export interface MapSeat {
   id: string;
   label: string;
@@ -22,10 +24,18 @@ function sectionPriority(count: number): number[] {
   });
 }
 
+/** A block that spans a Ground Floor aisle is worse than any block that stays inside one group. */
+const AISLE_CROSSING_PENALTY = 100_000;
+
 /**
  * "Best available" selection: the contiguous block of `count` available seats closest to the
  * centre of the most central row, searching the preferred level first. Falls back to the
  * most central individual seats when no contiguous block exists.
+ *
+ * Ground Floor rows are drawn in groups of 9 separated by aisles (10 groups per row), so a block
+ * is only "contiguous" for the party if it stays inside one group; blocks that cross an aisle are
+ * heavily penalised. The middle row (B) is searched first and, because the row centre sits between
+ * groups 5 and 6, those two centre groups are preferred (group 5 wins ties).
  */
 export function bestAvailableSeats(levels: MapLevel[], count: number, preferredLevel?: string): MapSeat[] {
   if (count < 1) return [];
@@ -36,6 +46,7 @@ export function bestAvailableSeats(levels: MapLevel[], count: number, preferredL
   for (const level of ordered) {
     let best: { score: number; seats: MapSeat[] } | null = null;
     const priority = sectionPriority(level.sections.length);
+    const grouped = level.code === 'GROUND';
     priority.forEach((sectionIndex, rank) => {
       const seats = [...level.sections[sectionIndex].seats].sort((a, b) => a.number - b.number);
       const center = (seats.length - 1) / 2;
@@ -43,7 +54,8 @@ export function bestAvailableSeats(levels: MapLevel[], count: number, preferredL
         const block = seats.slice(start, start + count);
         if (!block.every((s) => s.state === 'AVAILABLE')) continue;
         const blockCenter = start + (count - 1) / 2;
-        const score = rank * 10_000 + Math.abs(blockCenter - center);
+        const crossings = grouped ? seatGroup(block[block.length - 1].number) - seatGroup(block[0].number) : 0;
+        const score = rank * 10_000 + crossings * AISLE_CROSSING_PENALTY + Math.abs(blockCenter - center);
         if (!best || score < best.score) best = { score, seats: block };
       }
     });

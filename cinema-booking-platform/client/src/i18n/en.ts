@@ -106,6 +106,7 @@ const en = {
     balconyNote: 'Balcony seats have no internal aisles and are priced higher.',
     bestAvailable: 'Best available',
     chooseLevel: 'Choose a level',
+    group: 'Group {{n}}',
     clear: 'Clear selection',
     holdNote: 'Seats are held for {{minutes}} minutes once you proceed to payment.',
     howMany: 'Number of seats',
