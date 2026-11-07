@@ -1,0 +1,150 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { localized, money } from '../lib/format';
+import type { MapLevel, MapSeat, SeatMap as SeatMapData } from '../lib/types';
+
+interface Props {
+  map: SeatMapData;
+  selected: Set<string>;
+  onToggle: (seat: MapSeat, level: MapLevel) => void;
+  disabled?: boolean;
+  /** Seat ids that belong to the viewer's own pending hold — shown as selected rather than held. */
+  ownHeld?: Set<string>;
+}
+
+/**
+ * Auditorium view: levels are chosen first (Ground Floor / Balcony), then the rows or sections
+ * of that level are drawn under the screen. Selection is kept across levels.
+ */
+export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
+  const { t } = useTranslation();
+  const [levelId, setLevelId] = useState<string>(map.levels[0]?.id);
+  const level = map.levels.find((l) => l.id === levelId) ?? map.levels[0];
+  const scroller = useRef<HTMLDivElement>(null);
+  const [seatSize, setSeatSize] = useState(20);
+  const [zoom, setZoom] = useState(1);
+
+  const minPrice = useMemo(() => Math.min(...map.levels.flatMap((l) => l.sections.flatMap((s) => s.seats.map((x) => x.price)))), [map]);
+
+  // Fit the widest row of the current level into the available width (then allow zooming).
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !level) return;
+    const widest = Math.max(...level.sections.map((s) => s.seats.length));
+    const fit = () => {
+      const width = el.clientWidth - 110; // two row labels (2.6rem each) + flex gaps
+      setSeatSize(Math.max(11, Math.min(26, Math.floor(width / widest) - 3)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [level]);
+
+  const stats = (l: MapLevel) => {
+    const seats = l.sections.flatMap((s) => s.seats);
+    const prices = seats.map((s) => s.price);
+    const picked = seats.filter((s) => selected.has(s.id)).length;
+    return {
+      available: seats.filter((s) => s.state === 'AVAILABLE').length,
+      total: seats.length,
+      min: Math.min(...prices),
+      max: Math.max(...prices),
+      picked,
+    };
+  };
+
+  if (!level) return null;
+  const size = Math.round(seatSize * zoom);
+
+  return (
+    <div className="auditorium">
+      <div className="level-picker" role="group" aria-label={t('seats.chooseLevel')}>
+        {map.levels.map((l) => {
+          const s = stats(l);
+          return (
+            <button key={l.id} className="level-card" aria-pressed={l.id === level.id} onClick={() => setLevelId(l.id)}>
+              <strong>{localized(l, 'name')}</strong>
+              <span className="muted">
+                {t('seats.availableOf', { available: s.available, total: s.total })}
+              </span>
+              <span className="muted">{s.min === s.max ? money(s.min) : `${money(s.min)} – ${money(s.max)}`}</span>
+              {s.picked > 0 && <span className="badge warn">{t('seats.pickedHere', { count: s.picked })}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="row between" style={{ marginBlockEnd: '0.5rem' }}>
+        <h3 style={{ margin: 0 }}>{localized(level, 'name')}</h3>
+        <div className="seat-zoom" role="group" aria-label={t('seats.zoom')}>
+          <button className="btn sm" onClick={() => setZoom((z) => Math.max(0.7, z - 0.15))} aria-label={t('seats.zoomOut')}>
+            −
+          </button>
+          <button className="btn sm" onClick={() => setZoom((z) => Math.min(2, z + 0.15))} aria-label={t('seats.zoomIn')}>
+            +
+          </button>
+        </div>
+      </div>
+
+      {level.code === 'GROUND' ? (
+        <div className="screen-arc">{t('seats.screen')}</div>
+      ) : (
+        <p className="muted" style={{ textAlign: 'center', margin: '0 auto 1rem' }}>
+          {t('seats.balconyNote')}
+        </p>
+      )}
+
+      <div ref={scroller} className={`seat-scroller ${level.code === 'BALCONY' ? 'balcony-rail' : ''}`}>
+        <div className="seat-rows" style={{ ['--seat-size' as string]: `${size}px` }}>
+          {level.sections.map((section, i) => (
+            <div key={section.id} className={`seat-row ${i > 0 ? 'aisle-before' : ''}`}>
+              <span className="row-label">{section.code}</span>
+              <div className="seats" role="group" aria-label={localized(section, 'name')}>
+                {section.seats.map((seat) => {
+                  const mine = ownHeld?.has(seat.id);
+                  const isSelected = selected.has(seat.id);
+                  const state = isSelected ? 'selected' : mine ? 'selected' : seat.state.toLowerCase();
+                  const clickable = !disabled && (seat.state === 'AVAILABLE' || isSelected || mine);
+                  return (
+                    <button
+                      key={seat.id}
+                      type="button"
+                      className={`seat ${state} ${seat.price > minPrice ? 'premium' : ''}`}
+                      disabled={!clickable}
+                      aria-pressed={isSelected}
+                      aria-label={t('seats.seatLabel', { label: seat.label, price: money(seat.price), state: t(`seatState.${isSelected ? 'SELECTED' : seat.state}`) })}
+                      title={`${seat.label} · ${money(seat.price)}`}
+                      onClick={() => onToggle(seat, level)}
+                    >
+                      {seat.number}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="row-label">{section.code}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="legend">
+        <span>
+          <i className="seat available" /> {t('seatState.AVAILABLE')}
+        </span>
+        <span>
+          <i className="seat selected" /> {t('seatState.SELECTED')}
+        </span>
+        <span>
+          <i className="seat held" /> {t('seatState.HELD')}
+        </span>
+        <span>
+          <i className="seat sold" /> {t('seatState.SOLD')}
+        </span>
+        <span>
+          <i className="seat blocked" /> {t('seatState.BLOCKED')}
+        </span>
+      </div>
+    </div>
+  );
+}

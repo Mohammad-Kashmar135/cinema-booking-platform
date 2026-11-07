@@ -1,0 +1,74 @@
+export type FeeType = 'FIXED' | 'PERCENTAGE';
+
+export interface FeeConfig {
+  enabled: boolean;
+  type: FeeType;
+  /** SYP for FIXED, percent (e.g. 5 = 5%) for PERCENTAGE. */
+  value: number;
+}
+
+export interface PlatformSettings {
+  cinema: {
+    nameEn: string;
+    nameAr: string;
+    logoUrl: string | null;
+    addressEn: string;
+    addressAr: string;
+    phone: string;
+    email: string;
+    operatingHoursEn: string;
+    operatingHoursAr: string;
+  };
+  whatsapp: { enabled: boolean; number: string; messageEn: string; messageAr: string };
+  fees: { serviceFee: FeeConfig; tax: FeeConfig };
+  booking: {
+    holdMinutes: number;
+    maxSeatsPerBooking: number;
+    bookingCutoffMinutes: number;
+    defaultCleaningBufferMinutes: number;
+    ticketPolicyEn: string;
+    ticketPolicyAr: string;
+  };
+  security: { otpExpiryMinutes: number; otpMaxAttempts: number; otpResendCooldownSeconds: number };
+  notifications: { reminderHoursBefore: number };
+  backups: { retentionCount: number };
+}
+
+export type SettingsGroup = keyof PlatformSettings;
+export const CURRENCY = 'SYP' as const;
+
+export const DEFAULT_SETTINGS: PlatformSettings = {
+  cinema: {
+    nameEn: 'Cinema City',
+    nameAr: 'سينما المدينة',
+    logoUrl: null,
+    addressEn: 'Main Street, Damascus, Syria',
+    addressAr: 'الشارع الرئيسي، دمشق، سوريا',
+    phone: '+963110000000',
+    email: 'info@cinema.local',
+    operatingHoursEn: 'Daily 12:00 – 24:00',
+    operatingHoursAr: 'يومياً 12:00 – 24:00',
+  },
+  whatsapp: {
+    enabled: true,
+    number: '+963900000000',
+    messageEn: 'Hello, I need help with my booking.',
+    messageAr: 'مرحباً، أحتاج إلى مساعدة بخصوص حجزي.',
+  },
+  fees: {
+    serviceFee: { enabled: true, type: 'FIXED', value: 2000 },
+    tax: { enabled: false, type: 'PERCENTAGE', value: 0 },
+  },
+  booking: {
+    holdMinutes: 10,
+    maxSeatsPerBooking: 10,
+    bookingCutoffMinutes: 15,
+    defaultCleaningBufferMinutes: 20,
+    ticketPolicyEn:
+      'Tickets are non-transferable. Online cancellations are not available — please visit the box office for any changes.',
+    ticketPolicyAr: 'التذاكر غير قابلة للتحويل. لا يمكن الإلغاء عبر الإنترنت — يرجى مراجعة شباك التذاكر لأي تعديل.',
+  },
+  security: { otpExpiryMinutes: 10, otpMaxAttempts: 5, otpResendCooldownSeconds: 60 },
+  notifications: { reminderHoursBefore: 24 },
+  backups: { retentionCount: 10 },
+};

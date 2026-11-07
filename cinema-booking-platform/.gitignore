@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+coverage/
+
+# Environment files — commit only the *.example templates
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Runtime data (uploaded media and encrypted database backups)
+api/storage/uploads/*
+api/storage/backups/*
+!api/storage/uploads/.gitkeep
+!api/storage/backups/.gitkeep
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

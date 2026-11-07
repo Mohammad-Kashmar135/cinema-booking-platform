@@ -1,0 +1,1069 @@
+// Cinema Booking Platform — Prisma schema
+// Money is stored as integer Syrian Pounds (SYP has no practical sub-units).
+// Constraints that Prisma cannot express natively (partial unique indexes, exclusion
+// constraints, CHECK constraints and audit-log immutability triggers) are added in
+// prisma/migrations/*_constraints/migration.sql.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  BANNED
+  DELETED
+}
+
+enum Language {
+  ar
+  en
+}
+
+enum OtpChannel {
+  EMAIL
+  SMS
+}
+
+enum OtpPurpose {
+  VERIFY_EMAIL
+  VERIFY_PHONE
+  LOGIN
+  RESET_PASSWORD
+  DELETE_ACCOUNT
+}
+
+enum MovieStatus {
+  COMING_SOON
+  AVAILABLE
+  FINISHED
+}
+
+enum MediaType {
+  POSTER
+  IMAGE
+  TRAILER
+}
+
+enum ShowtimeStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+enum BookingSource {
+  ONLINE
+  BOX_OFFICE
+}
+
+enum BookingSeatStatus {
+  HELD
+  SOLD
+  RELEASED
+  CANCELLED
+}
+
+enum CancellationSource {
+  BOX_OFFICE
+  ADMIN
+  SHOWTIME_CANCELLATION
+  SYSTEM
+}
+
+enum PaymentMethod {
+  MOCK
+  CASH
+  SHAM_CASH
+  WALLET
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum RefundDestination {
+  ORIGINAL_METHOD
+  CASH
+  WALLET
+}
+
+enum WalletTxType {
+  CREDIT
+  DEBIT
+  REFUND
+  ADJUSTMENT
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+}
+
+enum ScanResult {
+  VALID
+  ALREADY_USED
+  INVALID
+  CANCELLED
+  NOT_TODAY
+  OFFLINE_CONFLICT
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum RedemptionStatus {
+  RESERVED
+  CONFIRMED
+  RELEASED
+}
+
+enum BannerZone {
+  HERO
+  HOME_TOP
+  HOME_MIDDLE
+  HOME_BOTTOM
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMATION
+  PAYMENT_CONFIRMATION
+  TICKET_ISSUED
+  SHOWTIME_REMINDER
+  DISCOUNT_ALERT
+  NEW_MOVIE
+  SHOWTIME_CHANGED
+  SEAT_AVAILABLE
+  OTP_CODE
+  BACKUP_FAILED
+}
+
+enum NotificationChannel {
+  EMAIL
+  IN_APP
+  SMS
+}
+
+enum DeliveryStatus {
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum SupportCategory {
+  BOOKING
+  PAYMENT
+  GENERAL
+  OTHER
+}
+
+enum SupportStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum BackupStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum BackupKind {
+  MANUAL
+  PRE_RESTORE
+}
+
+enum RestoreStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum MaintenanceStatus {
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+// ───────────────────── Identity & access control ─────────────────────
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  name              String     @db.VarChar(120)
+  email             String?    @unique @db.VarChar(254)
+  phone             String?    @unique @db.VarChar(20)
+  passwordHash      String?
+  emailVerifiedAt   DateTime?
+  phoneVerifiedAt   DateTime?
+  googleId          String?    @unique
+  avatarUrl         String?
+  preferredLanguage Language   @default(ar)
+  status            UserStatus @default(ACTIVE)
+  statusReason      String?
+  statusChangedAt   DateTime?
+  passwordChangedAt DateTime?
+  anonymizedAt      DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  roles              UserRole[]
+  permissions        UserPermission[]
+  sessions           Session[]
+  otpCodes           OtpCode[]
+  bookings           Booking[]           @relation("BookingCustomer")
+  createdBookings    Booking[]           @relation("BookingCreatedBy")
+  cancelledBookings  Booking[]           @relation("BookingCancelledBy")
+  wallet             Wallet?
+  notifications      Notification[]
+  supportTickets     SupportTicket[]
+  supportMessages    SupportMessage[]
+  promoRedemptions   PromoRedemption[]
+  seatAlerts         SeatAlert[]
+  recordedPayments   Payment[]           @relation("PaymentRecordedBy")
+  refunds            Refund[]
+  scanLogs           ScanLog[]
+  auditLogs          AuditLog[]
+  backups            Backup[]
+  restores           BackupRestore[]
+  maintenanceWindows MaintenanceWindow[] @relation("MaintenanceCreatedBy")
+  seatBlocks         SeatBlock[]
+  walletTxs          WalletTransaction[] @relation("WalletTxPerformedBy")
+  usedTickets        Ticket[]            @relation("TicketUsedBy")
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique @db.VarChar(40)
+  nameEn      String
+  nameAr      String
+  isSystem    Boolean          @default(true)
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId     String   @db.Uuid
+  roleId     String   @db.Uuid
+  assignedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model Permission {
+  id            String           @id @default(uuid()) @db.Uuid
+  code          String           @unique @db.VarChar(60)
+  group         String           @db.VarChar(40)
+  descriptionEn String
+  descriptionAr String
+  roles         RolePermission[]
+  users         UserPermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  userId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  grantedAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@index([permissionId])
+  @@map("user_permissions")
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String    @unique
+  userAgent        String?   @db.VarChar(400)
+  ip               String?   @db.VarChar(64)
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+model OtpCode {
+  id          String     @id @default(uuid()) @db.Uuid
+  target      String     @db.VarChar(254)
+  channel     OtpChannel
+  purpose     OtpPurpose
+  codeHash    String
+  attempts    Int        @default(0)
+  maxAttempts Int
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  invalidated Boolean    @default(false)
+  userId      String?    @db.Uuid
+  createdAt   DateTime   @default(now())
+  user        User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([target, purpose, createdAt])
+  @@map("otp_codes")
+}
+
+// ───────────────────────── Catalogue ─────────────────────────
+
+model Genre {
+  id     String       @id @default(uuid()) @db.Uuid
+  slug   String       @unique @db.VarChar(60)
+  nameEn String       @db.VarChar(80)
+  nameAr String       @db.VarChar(80)
+  movies MovieGenre[]
+
+  @@map("genres")
+}
+
+model Movie {
+  id                String           @id @default(uuid()) @db.Uuid
+  title             String           @db.VarChar(200)
+  titleAr           String?          @db.VarChar(200)
+  originalTitle     String?          @db.VarChar(200)
+  description       String
+  descriptionAr     String?
+  posterUrl         String?
+  trailerUrl        String?
+  durationMinutes   Int
+  director          String?          @db.VarChar(160)
+  cast              String[]
+  ageRating         String?          @db.VarChar(16)
+  originalLanguage  String?          @db.VarChar(40)
+  audioLanguage     String?          @db.VarChar(40)
+  subtitleLanguages String[]
+  releaseDate       DateTime?        @db.Date
+  bookingStartAt    DateTime?
+  bookingEndAt      DateTime?
+  status            MovieStatus      @default(COMING_SOON)
+  isPublished       Boolean          @default(false)
+  publishedAt       DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  genres            MovieGenre[]
+  media             MovieMedia[]
+  showtimes         Showtime[]
+  priceRules        PriceRule[]
+  discounts         Discount[]
+  promoCodes        PromoCodeMovie[]
+  banners           Banner[]
+
+  @@index([status, isPublished])
+  @@index([releaseDate])
+  @@map("movies")
+}
+
+model MovieGenre {
+  movieId String @db.Uuid
+  genreId String @db.Uuid
+  movie   Movie  @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, genreId])
+  @@index([genreId])
+  @@map("movie_genres")
+}
+
+model MovieMedia {
+  id         String    @id @default(uuid()) @db.Uuid
+  movieId    String    @db.Uuid
+  type       MediaType
+  url        String
+  storageKey String?
+  mimeType   String?   @db.VarChar(100)
+  sizeBytes  Int?
+  caption    String?   @db.VarChar(200)
+  sortOrder  Int       @default(0)
+  createdAt  DateTime  @default(now())
+  movie      Movie     @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([movieId, type, sortOrder])
+  @@map("movie_media")
+}
+
+// ───────────────────────── Venue ─────────────────────────
+
+model Hall {
+  id        String      @id @default(uuid()) @db.Uuid
+  code      String      @unique @db.VarChar(40)
+  nameEn    String
+  nameAr    String
+  isActive  Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  levels    HallLevel[]
+  seats     Seat[]
+  showtimes Showtime[]
+
+  @@map("halls")
+}
+
+model HallLevel {
+  id         String        @id @default(uuid()) @db.Uuid
+  hallId     String        @db.Uuid
+  code       String        @db.VarChar(20)
+  nameEn     String
+  nameAr     String
+  sortOrder  Int           @default(0)
+  hall       Hall          @relation(fields: [hallId], references: [id], onDelete: Cascade)
+  sections   HallSection[]
+  seats      Seat[]
+  priceRules PriceRule[]
+
+  @@unique([hallId, code])
+  @@map("hall_levels")
+}
+
+model HallSection {
+  id         String      @id @default(uuid()) @db.Uuid
+  levelId    String      @db.Uuid
+  code       String      @db.VarChar(20)
+  nameEn     String
+  nameAr     String
+  sortOrder  Int         @default(0)
+  level      HallLevel   @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  seats      Seat[]
+  priceRules PriceRule[]
+
+  @@unique([levelId, code])
+  @@map("hall_sections")
+}
+
+model Seat {
+  id           String        @id @default(uuid()) @db.Uuid
+  hallId       String        @db.Uuid
+  levelId      String        @db.Uuid
+  sectionId    String        @db.Uuid
+  label        String        @db.VarChar(20)
+  number       Int
+  sortOrder    Int
+  isActive     Boolean       @default(true)
+  hall         Hall          @relation(fields: [hallId], references: [id], onDelete: Cascade)
+  level        HallLevel     @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  section      HallSection   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+  blocks       SeatBlock[]
+
+  @@unique([hallId, label])
+  @@index([sectionId, number])
+  @@map("seats")
+}
+
+model SeatBlock {
+  id          String    @id @default(uuid()) @db.Uuid
+  seatId      String    @db.Uuid
+  showtimeId  String?   @db.Uuid // null => blocked for all showtimes
+  reason      String?   @db.VarChar(300)
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  seat        Seat      @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  showtime    Showtime? @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([seatId])
+  @@index([showtimeId])
+  @@map("seat_blocks")
+}
+
+model ScreeningFormat {
+  id         String      @id @default(uuid()) @db.Uuid
+  code       String      @unique @db.VarChar(20)
+  nameEn     String
+  nameAr     String
+  basePrice  Int
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  showtimes  Showtime[]
+  priceRules PriceRule[]
+
+  @@map("screening_formats")
+}
+
+model Showtime {
+  id                String          @id @default(uuid()) @db.Uuid
+  movieId           String          @db.Uuid
+  hallId            String          @db.Uuid
+  formatId          String          @db.Uuid
+  startsAt          DateTime
+  endsAt            DateTime
+  cleaningBufferMin Int             @default(15)
+  // endsAt + cleaning buffer: the interval [startsAt, blockedUntil) is protected by
+  // a PostgreSQL EXCLUSION constraint so two active showtimes can never overlap in a hall.
+  blockedUntil      DateTime
+  bookingCutoffMin  Int             @default(15)
+  audioLanguage     String?         @db.VarChar(40)
+  subtitleLanguage  String?         @db.VarChar(40)
+  status            ShowtimeStatus  @default(SCHEDULED)
+  cancelledAt       DateTime?
+  cancelReason      String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  movie             Movie           @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  hall              Hall            @relation(fields: [hallId], references: [id], onDelete: Restrict)
+  format            ScreeningFormat @relation(fields: [formatId], references: [id], onDelete: Restrict)
+  bookings          Booking[]
+  bookingSeats      BookingSeat[]
+  priceRules        PriceRule[]
+  seatBlocks        SeatBlock[]
+  seatAlerts        SeatAlert[]
+  banners           Banner[]
+
+  @@index([movieId, startsAt])
+  @@index([hallId, startsAt])
+  @@index([status, startsAt])
+  @@map("showtimes")
+}
+
+/// Pricing hierarchy. The most specific active rule wins for each seat:
+/// showtime > movie > format, and within a scope section > level > scope-wide.
+model PriceRule {
+  id         String           @id @default(uuid()) @db.Uuid
+  formatId   String?          @db.Uuid
+  movieId    String?          @db.Uuid
+  showtimeId String?          @db.Uuid
+  levelId    String?          @db.Uuid
+  sectionId  String?          @db.Uuid
+  amount     Int
+  isActive   Boolean          @default(true)
+  note       String?          @db.VarChar(200)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  format     ScreeningFormat? @relation(fields: [formatId], references: [id], onDelete: Cascade)
+  movie      Movie?           @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  showtime   Showtime?        @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  level      HallLevel?       @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  section    HallSection?     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([formatId])
+  @@index([movieId])
+  @@index([showtimeId])
+  @@map("price_rules")
+}
+
+// ───────────────────────── Bookings ─────────────────────────
+
+model Booking {
+  id                 String              @id @default(uuid()) @db.Uuid
+  bookingNumber      String              @unique @db.VarChar(24)
+  userId             String?             @db.Uuid
+  showtimeId         String              @db.Uuid
+  status             BookingStatus       @default(PENDING_PAYMENT)
+  source             BookingSource       @default(ONLINE)
+  customerName       String              @db.VarChar(120)
+  customerPhone      String?             @db.VarChar(20)
+  customerEmail      String?             @db.VarChar(254)
+  holdExpiresAt      DateTime?
+  currency           String              @default("SYP") @db.VarChar(3)
+  subtotal           Int
+  discountAmount     Int                 @default(0)
+  serviceFee         Int                 @default(0)
+  tax                Int                 @default(0)
+  total              Int
+  /// Immutable snapshot of the price calculation at booking time.
+  priceSnapshot      Json
+  promoCodeId        String?             @db.Uuid
+  discountId         String?             @db.Uuid
+  createdById        String?             @db.Uuid
+  confirmedAt        DateTime?
+  cancelledAt        DateTime?
+  cancelSource       CancellationSource?
+  cancelReason       String?
+  cancelledById      String?             @db.Uuid
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  user               User?               @relation("BookingCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  showtime           Showtime            @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
+  createdBy          User?               @relation("BookingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  cancelledBy        User?               @relation("BookingCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  promoCode          PromoCode?          @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
+  discount           Discount?           @relation(fields: [discountId], references: [id], onDelete: SetNull)
+  seats              BookingSeat[]
+  payments           Payment[]
+  tickets            Ticket[]
+  refunds            Refund[]
+  promoRedemption    PromoRedemption?
+  walletTransactions WalletTransaction[]
+
+  @@index([userId, createdAt])
+  @@index([showtimeId, status])
+  @@index([status, holdExpiresAt])
+  @@index([customerPhone])
+  @@index([customerEmail])
+  @@map("bookings")
+}
+
+model BookingSeat {
+  id          String            @id @default(uuid()) @db.Uuid
+  bookingId   String            @db.Uuid
+  showtimeId  String            @db.Uuid
+  seatId      String            @db.Uuid
+  seatLabel   String            @db.VarChar(20)
+  levelCode   String            @db.VarChar(20)
+  sectionCode String            @db.VarChar(20)
+  price       Int
+  status      BookingSeatStatus @default(HELD)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  booking     Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  showtime    Showtime          @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
+  seat        Seat              @relation(fields: [seatId], references: [id], onDelete: Restrict)
+  ticket      Ticket?
+
+  // A partial UNIQUE index on (showtimeId, seatId) WHERE status IN ('HELD','SOLD')
+  // is created in the constraints migration — the database-level double-booking guard.
+  @@index([showtimeId, status])
+  @@index([bookingId])
+  @@map("booking_seats")
+}
+
+// ───────────────────────── Payments & wallet ─────────────────────────
+
+model Payment {
+  id              String              @id @default(uuid()) @db.Uuid
+  bookingId       String              @db.Uuid
+  method          PaymentMethod
+  provider        String              @db.VarChar(40)
+  status          PaymentStatus       @default(PENDING)
+  amount          Int
+  refundedAmount  Int                 @default(0)
+  currency        String              @default("SYP") @db.VarChar(3)
+  providerRef     String?             @unique
+  providerPayload Json?
+  externalRef     String?             @db.VarChar(120)
+  recordedById    String?             @db.Uuid
+  failureReason   String?
+  verifiedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  booking         Booking             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  recordedBy      User?               @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  refunds         Refund[]
+  walletTxs       WalletTransaction[]
+
+  @@index([bookingId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model Refund {
+  id            String            @id @default(uuid()) @db.Uuid
+  paymentId     String            @db.Uuid
+  bookingId     String            @db.Uuid
+  amount        Int
+  destination   RefundDestination
+  reason        String
+  providerRef   String?
+  performedById String?           @db.Uuid
+  createdAt     DateTime          @default(now())
+  payment       Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  booking       Booking           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  performedBy   User?             @relation(fields: [performedById], references: [id], onDelete: SetNull)
+
+  @@index([paymentId])
+  @@index([bookingId])
+  @@map("refunds")
+}
+
+model Wallet {
+  id           String              @id @default(uuid()) @db.Uuid
+  userId       String              @unique @db.Uuid
+  balance      Int                 @default(0) // CHECK (balance >= 0) added in constraints migration
+  updatedAt    DateTime            @updatedAt
+  createdAt    DateTime            @default(now())
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions WalletTransaction[]
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id            String       @id @default(uuid()) @db.Uuid
+  walletId      String       @db.Uuid
+  type          WalletTxType
+  amount        Int // signed: positive credits, negative debits
+  balanceAfter  Int
+  reason        String
+  bookingId     String?      @db.Uuid
+  paymentId     String?      @db.Uuid
+  performedById String?      @db.Uuid
+  createdAt     DateTime     @default(now())
+  wallet        Wallet       @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  booking       Booking?     @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  payment       Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  performedBy   User?        @relation("WalletTxPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
+
+  @@index([walletId, createdAt])
+  @@map("wallet_transactions")
+}
+
+// ───────────────────────── Tickets & scanning ─────────────────────────
+
+model Ticket {
+  id            String       @id @default(uuid()) @db.Uuid
+  bookingId     String       @db.Uuid
+  bookingSeatId String       @unique @db.Uuid
+  token         String       @unique @db.VarChar(64)
+  tokenHash     String       @unique @db.VarChar(64)
+  status        TicketStatus @default(VALID)
+  issuedAt      DateTime     @default(now())
+  usedAt        DateTime?
+  usedById      String?      @db.Uuid
+  usedDeviceId  String?      @db.VarChar(80)
+  booking       Booking      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  bookingSeat   BookingSeat  @relation(fields: [bookingSeatId], references: [id], onDelete: Restrict)
+  usedBy        User?        @relation("TicketUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+  scanLogs      ScanLog[]
+
+  @@index([bookingId])
+  @@map("tickets")
+}
+
+model ScanLog {
+  id           String     @id @default(uuid()) @db.Uuid
+  clientScanId String?    @unique @db.VarChar(80)
+  ticketId     String?    @db.Uuid
+  bookingId    String?    @db.Uuid
+  employeeId   String     @db.Uuid
+  deviceId     String     @db.VarChar(80)
+  result       ScanResult
+  offline      Boolean    @default(false)
+  note         String?
+  scannedAt    DateTime
+  createdAt    DateTime   @default(now())
+  ticket       Ticket?    @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  employee     User       @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId])
+  @@index([employeeId, scannedAt])
+  @@map("scan_logs")
+}
+
+// ───────────────────────── Discounts ─────────────────────────
+
+model Discount {
+  id              String       @id @default(uuid()) @db.Uuid
+  nameEn          String       @db.VarChar(120)
+  nameAr          String       @db.VarChar(120)
+  type            DiscountType
+  value           Int
+  movieId         String?      @db.Uuid // null => applies to all movies
+  startsAt        DateTime
+  endsAt          DateTime
+  minBookingValue Int          @default(0)
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  movie           Movie?       @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  bookings        Booking[]
+
+  @@index([isActive, startsAt, endsAt])
+  @@map("discounts")
+}
+
+model PromoCode {
+  id                 String            @id @default(uuid()) @db.Uuid
+  code               String            @unique @db.VarChar(40)
+  type               DiscountType
+  value              Int
+  startsAt           DateTime
+  endsAt             DateTime
+  maxTotalUses       Int?
+  maxUsesPerUser     Int?
+  usedCount          Int               @default(0)
+  minBookingValue    Int               @default(0)
+  appliesToAllMovies Boolean           @default(true)
+  isActive           Boolean           @default(true)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  movies             PromoCodeMovie[]
+  redemptions        PromoRedemption[]
+  bookings           Booking[]
+
+  @@map("promo_codes")
+}
+
+model PromoCodeMovie {
+  promoCodeId String    @db.Uuid
+  movieId     String    @db.Uuid
+  promoCode   PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  movie       Movie     @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@id([promoCodeId, movieId])
+  @@map("promo_code_movies")
+}
+
+model PromoRedemption {
+  id          String           @id @default(uuid()) @db.Uuid
+  promoCodeId String           @db.Uuid
+  userId      String?          @db.Uuid
+  bookingId   String           @unique @db.Uuid
+  amount      Int
+  status      RedemptionStatus @default(RESERVED)
+  createdAt   DateTime         @default(now())
+  promoCode   PromoCode        @relation(fields: [promoCodeId], references: [id], onDelete: Restrict)
+  user        User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([promoCodeId, userId, status])
+  @@map("promo_redemptions")
+}
+
+// ───────────────────────── Homepage ─────────────────────────
+
+model Banner {
+  id            String     @id @default(uuid()) @db.Uuid
+  titleEn       String     @db.VarChar(160)
+  titleAr       String     @db.VarChar(160)
+  descriptionEn String?
+  descriptionAr String?
+  imageUrl      String
+  zone          BannerZone @default(HERO)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  isActive      Boolean    @default(true)
+  movieId       String?    @db.Uuid
+  showtimeId    String?    @db.Uuid
+  sortOrder     Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  movie         Movie?     @relation(fields: [movieId], references: [id], onDelete: SetNull)
+  showtime      Showtime?  @relation(fields: [showtimeId], references: [id], onDelete: SetNull)
+
+  @@index([zone, isActive, sortOrder])
+  @@map("banners")
+}
+
+// ───────────────────────── Notifications ─────────────────────────
+
+model NotificationTemplate {
+  id        String              @id @default(uuid()) @db.Uuid
+  type      NotificationType
+  channel   NotificationChannel
+  subjectEn String
+  subjectAr String
+  bodyEn    String
+  bodyAr    String
+  updatedAt DateTime            @updatedAt
+
+  @@unique([type, channel])
+  @@map("notification_templates")
+}
+
+model NotificationTypeConfig {
+  type      NotificationType      @id
+  enabled   Boolean               @default(true)
+  channels  NotificationChannel[]
+  updatedAt DateTime              @updatedAt
+
+  @@map("notification_type_configs")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id        String              @id @default(uuid()) @db.Uuid
+  type      NotificationType
+  channel   NotificationChannel
+  recipient String              @db.VarChar(254)
+  subject   String?
+  status    DeliveryStatus
+  error     String?
+  dedupeKey String?             @unique @db.VarChar(160)
+  userId    String?             @db.Uuid
+  createdAt DateTime            @default(now())
+
+  @@index([type, createdAt])
+  @@index([status, createdAt])
+  @@map("notification_deliveries")
+}
+
+model SeatAlert {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  showtimeId String    @db.Uuid
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  showtime   Showtime  @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, showtimeId])
+  @@index([showtimeId, notifiedAt])
+  @@map("seat_alerts")
+}
+
+// ───────────────────────── Support ─────────────────────────
+
+model SupportTicket {
+  id        String           @id @default(uuid()) @db.Uuid
+  number    String           @unique @db.VarChar(24)
+  userId    String           @db.Uuid
+  category  SupportCategory
+  status    SupportStatus    @default(NEW)
+  subject   String           @db.VarChar(200)
+  bookingId String?          @db.Uuid
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages  SupportMessage[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id        String        @id @default(uuid()) @db.Uuid
+  ticketId  String        @db.Uuid
+  authorId  String        @db.Uuid
+  isStaff   Boolean       @default(false)
+  body      String
+  createdAt DateTime      @default(now())
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+// ───────────────────────── Platform ─────────────────────────
+
+model Setting {
+  key         String   @id @db.VarChar(60)
+  value       Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+
+  @@map("settings")
+}
+
+/// Immutable: UPDATE/DELETE/TRUNCATE are rejected by database triggers.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?  @db.Uuid
+  actorLabel String?  @db.VarChar(254)
+  action     String   @db.VarChar(80)
+  entity     String   @db.VarChar(60)
+  entityId   String?  @db.VarChar(80)
+  oldValues  Json?
+  newValues  Json?
+  reason     String?
+  ip         String?  @db.VarChar(64)
+  device     String?  @db.VarChar(400)
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: NoAction)
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Backup {
+  id          String          @id @default(uuid()) @db.Uuid
+  filename    String          @unique
+  kind        BackupKind      @default(MANUAL)
+  status      BackupStatus    @default(PENDING)
+  sizeBytes   BigInt?
+  checksum    String?         @db.VarChar(64)
+  error       String?
+  createdById String?         @db.Uuid
+  createdAt   DateTime        @default(now())
+  completedAt DateTime?
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  restores    BackupRestore[]
+
+  @@index([createdAt])
+  @@map("backups")
+}
+
+model BackupRestore {
+  id               String        @id @default(uuid()) @db.Uuid
+  backupId         String        @db.Uuid
+  preRestoreBackup String?
+  status           RestoreStatus @default(RUNNING)
+  verification     Json?
+  error            String?
+  performedById    String?       @db.Uuid
+  startedAt        DateTime      @default(now())
+  finishedAt       DateTime?
+  backup           Backup        @relation(fields: [backupId], references: [id], onDelete: Cascade)
+  performedBy      User?         @relation(fields: [performedById], references: [id], onDelete: SetNull)
+
+  @@map("backup_restores")
+}
+
+model MaintenanceWindow {
+  id           String            @id @default(uuid()) @db.Uuid
+  startsAt     DateTime
+  endsAt       DateTime
+  messageEn    String?
+  messageAr    String?
+  status       MaintenanceStatus @default(SCHEDULED)
+  endedEarlyAt DateTime?
+  createdById  String?           @db.Uuid
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  createdBy    User?             @relation("MaintenanceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, startsAt])
+  @@map("maintenance_windows")
+}
