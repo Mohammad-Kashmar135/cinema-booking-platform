@@ -6,7 +6,7 @@ import { useAuth } from '../../app/auth';
 import { useToast } from '../../app/toast';
 import { ConfirmDialog, Empty, ErrorBox, Field, Modal, Pagination, Spinner, StatusBadge } from '../../components/ui';
 import { api, qs } from '../../lib/api';
-import { dateTime, localized, money, movieTitle, time } from '../../lib/format';
+import { dateTime, money, movieTitle, time } from '../../lib/format';
 import type { Paginated, Payment, Profile } from '../../lib/types';
 import { WalletLedger } from '../Account';
 import { BookingAdminDetail, BookingSearch } from '../staff/Bookings';
@@ -433,21 +433,13 @@ export function CustomerDetailPage() {
   );
 }
 
-interface PermissionDef {
-  code: string;
-  group: string;
-  descriptionEn: string;
-  descriptionAr: string;
-}
-
 export function StaffPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => api.get<Profile[]>('/admin/staff') });
-  const perms = useQuery({ queryKey: ['permissions'], queryFn: () => api.get<PermissionDef[]>('/permissions') });
   const [editing, setEditing] = useState<Profile | 'new' | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', roles: ['STAFF_CLERK'] as string[], permissions: [] as string[], status: 'ACTIVE' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', status: 'ACTIVE' });
   const [pwFor, setPwFor] = useState<Profile | null>(null);
   const [newPw, setNewPw] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -458,20 +450,17 @@ export function StaffPage() {
     setEditing(p);
     setForm(
       p === 'new'
-        ? { name: '', email: '', phone: '', password: '', roles: ['STAFF_CLERK'], permissions: [], status: 'ACTIVE' }
-        : { name: p.name, email: p.email ?? '', phone: p.phone ?? '', password: '', roles: p.roles, permissions: p.permissions, status: p.status },
+        ? { name: '', email: '', phone: '', password: '', status: 'ACTIVE' }
+        : { name: p.name, email: p.email ?? '', phone: p.phone ?? '', password: '', status: p.status },
     );
   };
-  const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const groups = [...new Set((perms.data ?? []).map((p) => p.group))];
 
   const save = async () => {
     try {
       if (editing === 'new') {
-        await api.post('/admin/staff', { name: form.name, email: form.email, phone: form.phone || undefined, password: form.password, roles: form.roles, permissions: form.roles.includes('ADMIN') ? form.permissions : [] });
+        await api.post('/admin/staff', { name: form.name, email: form.email, phone: form.phone || undefined, password: form.password });
       } else if (editing) {
-        await api.patch(`/admin/staff/${editing.id}`, { name: form.name, email: form.email, phone: form.phone || undefined, roles: form.roles, status: form.status });
-        if (form.roles.includes('ADMIN')) await api.put(`/admin/staff/${editing.id}/permissions`, { permissions: form.permissions });
+        await api.patch(`/admin/staff/${editing.id}`, { name: form.name, email: form.email, phone: form.phone || undefined, status: form.status });
       }
       setEditing(null);
       refresh();
@@ -563,45 +552,10 @@ export function StaffPage() {
                 </Field>
               )}
             </div>
-            <fieldset className="panel flat">
-              <legend>{t('staffAdmin.roles')}</legend>
-              <div className="row">
-                {['ADMIN', 'STAFF_SCANNER', 'STAFF_CLERK'].map((r) => (
-                  <label key={r} className="check">
-                    <input type="checkbox" checked={form.roles.includes(r)} onChange={() => setForm({ ...form, roles: toggle(form.roles, r) })} />
-                    {t(`role.${r}`)}
-                  </label>
-                ))}
-              </div>
-              <p className="faint" style={{ marginBlockStart: '0.5rem' }}>
-                {t('staffAdmin.rolesHint')}
-              </p>
-            </fieldset>
-            {form.roles.includes('ADMIN') && (
-              <fieldset className="panel flat">
-                <legend>{t('staffAdmin.permissions')}</legend>
-                {groups.map((g) => (
-                  <div key={g} style={{ marginBlockEnd: '0.75rem' }}>
-                    <strong>{t(`permGroup.${g}`)}</strong>
-                    <div className="grid-2" style={{ gap: '0.35rem', marginBlockStart: '0.35rem' }}>
-                      {perms.data
-                        ?.filter((p) => p.group === g)
-                        .map((p) => (
-                          <label key={p.code} className="check">
-                            <input type="checkbox" checked={form.permissions.includes(p.code)} onChange={() => setForm({ ...form, permissions: toggle(form.permissions, p.code) })} />
-                            {localized(p, 'description')}
-                          </label>
-                        ))}
-                    </div>
-                  </div>
-                ))}
-              </fieldset>
-            )}
+            <p className="faint">{t('staffAdmin.rolesHint')}</p>
             <ErrorBox error={error} />
             <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn primary" disabled={!form.roles.length}>
-                {t('common.save')}
-              </button>
+              <button className="btn primary">{t('common.save')}</button>
             </div>
           </form>
         </Modal>

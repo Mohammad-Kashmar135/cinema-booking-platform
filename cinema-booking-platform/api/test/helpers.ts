@@ -46,10 +46,11 @@ export async function createVerifiedCustomer(ctx: Ctx, tag = uniq()) {
   return { id: reg.body.user.id as string, email, password, token };
 }
 
-export async function createStaff(ctx: Ctx, saToken: string, roles: string[], permissions: string[] = []) {
+/** Creates a STAFF_SCANNER account (the only staff role) through the Super Admin API. */
+export async function createStaff(ctx: Ctx, saToken: string) {
   const email = `staff-${uniq()}@test.local`;
   const password = 'StaffPass123';
-  const res = await ctx.http.post('/api/admin/staff').set(auth(saToken)).send({ name: 'Staff', email, password, roles, permissions });
+  const res = await ctx.http.post('/api/admin/staff').set(auth(saToken)).send({ name: 'Staff', email, password });
   if (res.status !== 201) throw new Error(`staff create failed ${res.status} ${JSON.stringify(res.body)}`);
   return { id: res.body.id as string, email, token: await login(ctx, email, password) };
 }

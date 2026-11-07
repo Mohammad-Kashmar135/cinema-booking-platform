@@ -42,7 +42,7 @@ A production-oriented, full-stack cinema booking platform for a single cinema (o
 | **Wallet** | Never expires, must cover 100% of a booking (no partial/mixed payments), full ledger (credits, debits, refunds, adjustments). |
 | **Refunds & cancellations** | No online customer cancellation; box-office cancellation with source, reason, time and employee recorded. Cinema-initiated showtime cancellation with full refund or wallet credit. Cumulative refunds can never exceed the payment (enforced in code and by a CHECK constraint). |
 | **Tickets & scanner** | One ticket + QR per seat with a 256-bit random token (no personal data in the QR). View, PDF download, print, email attachment. Browser-camera scanner that scans continuously, prevents duplicates atomically, logs employee/device/result, and works **offline** with a hashed ticket manifest, a sync queue and conflict detection. |
-| **RBAC** | Super Admin, Admin (individually granted permissions), Staff Scanner, Staff Clerk (combinable). Enforced by NestJS guards on every route. |
+| **RBAC** | Three roles: Super Admin (everything), Staff Scanner (scans tickets, box-office sales, cash confirmation, booking view) and Customer. Enforced by NestJS guards on every route. |
 | **Admin dashboard** | Movies, genres, halls & seats, showtimes, pricing, discounts, promo codes, banners, bookings (search, resend tickets, audited corrections), customers (disable/enable/ban), staff & permissions, payments/refunds, wallets, notifications, support, reports, settings, backups, maintenance, audit log. |
 | **Audit log** | Actor, action, entity, old/new values, reason, time, IP and device. Append-only: database triggers block UPDATE/DELETE/TRUNCATE for every role. |
 | **Notifications** | Email + in-app. Booking/payment confirmation, ticket issued, showtime reminder (default 24 h, configurable), discount alert, new movie, showtime changed, seat available. Arabic/English templates with variables, preview, test send, restore defaults, delivery log. SMTP credentials live only in environment variables. |
@@ -162,8 +162,7 @@ Created only when `SEED_SAMPLE_DATA=true` (development):
 | Role | Login | Password |
 |---|---|---|
 | Super Admin | value of `SEED_SUPERADMIN_EMAIL` (default `superadmin@cinema.local`) | value of `SEED_SUPERADMIN_PASSWORD` |
-| Admin (all permissions except backups) | `admin@cinema.local` | `Admin12345` |
-| Staff — Clerk + Scanner | `clerk@cinema.local` | `Staff12345` |
+| Staff (Scanner & Box Office) | `clerk@cinema.local` | `Staff12345` |
 | Customer | `customer@cinema.local` | `Customer123` |
 
 In development, with no SMTP/SMS provider configured, messages go to a mock outbox in the API log, and with `OTP_DEV_ECHO=true` the OTP code is also returned in the API response (`devCode`) so you can complete verification flows. The echo is always disabled when `NODE_ENV=production`.

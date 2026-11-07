@@ -15,8 +15,8 @@ class SetRolePermissionsDto {
   permissions!: string[];
 }
 
-/** Only the staff roles carry editable default permissions; Super Admin is implicit-all, Admin is per-user. */
-const EDITABLE_ROLES = [ROLES.STAFF_SCANNER, ROLES.STAFF_CLERK] as string[];
+/** Only the staff role carries editable default permissions; Super Admin is implicit-all. */
+const EDITABLE_ROLES = [ROLES.STAFF_SCANNER] as string[];
 
 @Injectable()
 export class RolesService {

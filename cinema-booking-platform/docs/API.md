@@ -75,11 +75,10 @@ _165 operations across 26 groups — generated from `docs/openapi.json`._
 | Method | Path | Auth | Summary |
 |---|---|---|---|
 | `GET` | `/api/admin/dashboard` | Bearer | Operational overview for the admin dashboard |
-| `GET` | `/api/admin/staff` | Bearer | List admins and staff (Super Admin) |
-| `POST` | `/api/admin/staff` | Bearer | Create an Admin or Staff account with a password set by the Super Admin |
+| `GET` | `/api/admin/staff` | Bearer | List staff accounts (Super Admin) |
+| `POST` | `/api/admin/staff` | Bearer | Create a staff account (STAFF_SCANNER) with a password set by the Super Admin |
 | `PATCH` | `/api/admin/staff/{id}` | Bearer |  |
 | `POST` | `/api/admin/staff/{id}/password` | Bearer | Manually set a staff password (revokes their sessions) |
-| `PUT` | `/api/admin/staff/{id}/permissions` | Bearer | Replace the granular permissions of an admin/staff member |
 
 ### audit-log
 

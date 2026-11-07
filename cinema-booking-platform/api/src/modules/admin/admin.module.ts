@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { StaffOnly, SuperAdminOnly } from '../../common/decorators/auth.decorators';
-import { CreateStaffDto, SetStaffPasswordDto, SetStaffPermissionsDto, UpdateStaffDto } from './admin.dto';
+import { CreateStaffDto, SetStaffPasswordDto, UpdateStaffDto } from './admin.dto';
 import { AdminService } from './admin.service';
 
 @ApiTags('admin')
@@ -19,14 +19,14 @@ class AdminController {
 
   @SuperAdminOnly()
   @Get('staff')
-  @ApiOperation({ summary: 'List admins and staff (Super Admin)' })
+  @ApiOperation({ summary: 'List staff accounts (Super Admin)' })
   list() {
     return this.admin.listStaff();
   }
 
   @SuperAdminOnly()
   @Post('staff')
-  @ApiOperation({ summary: 'Create an Admin or Staff account with a password set by the Super Admin' })
+  @ApiOperation({ summary: 'Create a staff account (STAFF_SCANNER) with a password set by the Super Admin' })
   create(@Body() dto: CreateStaffDto) {
     return this.admin.createStaff(dto);
   }
@@ -43,13 +43,6 @@ class AdminController {
   @ApiOperation({ summary: 'Manually set a staff password (revokes their sessions)' })
   setPassword(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetStaffPasswordDto) {
     return this.admin.setPassword(id, dto.password);
-  }
-
-  @SuperAdminOnly()
-  @Put('staff/:id/permissions')
-  @ApiOperation({ summary: 'Replace the granular permissions of an admin/staff member' })
-  setPermissions(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetStaffPermissionsDto) {
-    return this.admin.setPermissions(id, dto);
   }
 }
 

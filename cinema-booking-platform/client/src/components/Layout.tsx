@@ -105,7 +105,7 @@ export function Header() {
           {user && <NavLink to="/account/tickets">{t('nav.myTickets')}</NavLink>}
           <NavLink to="/support">{t('nav.support')}</NavLink>
           {isStaff && <NavLink to="/staff">{t('nav.staff')}</NavLink>}
-          {user?.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN') && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
+          {user?.roles.includes('SUPER_ADMIN') && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
         </nav>
         <div className="header-tools">
           <LanguageSwitch />

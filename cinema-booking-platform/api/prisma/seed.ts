@@ -252,10 +252,9 @@ async function seedSamples(hallId: string, formatId: string) {
   });
 
   if (!isProd) {
-    await upsertUser({ email: 'admin@cinema.local', name: 'Demo Admin', password: 'Admin12345', roles: [ROLES.ADMIN], permissions: PERMISSION_DEFINITIONS.map((p) => p.code).filter((c) => !c.startsWith('backups')) });
-    await upsertUser({ email: 'clerk@cinema.local', name: 'Demo Clerk & Scanner', password: 'Staff12345', roles: [ROLES.STAFF_CLERK, ROLES.STAFF_SCANNER] });
+    await upsertUser({ email: 'clerk@cinema.local', name: 'Demo Staff', password: 'Staff12345', roles: [ROLES.STAFF_SCANNER] });
     await upsertUser({ email: 'customer@cinema.local', phone: '+963944000111', name: 'Demo Customer', password: 'Customer123', roles: [ROLES.CUSTOMER] });
-    console.log('✔ demo accounts: admin@cinema.local / Admin12345, clerk@cinema.local / Staff12345, customer@cinema.local / Customer123');
+    console.log('✔ demo accounts: clerk@cinema.local / Staff12345 (STAFF_SCANNER), customer@cinema.local / Customer123');
   }
   console.log(`✔ sample catalogue: ${movies.length} movies, ${count} showtimes, 3 banners, promo WELCOME10`);
 }

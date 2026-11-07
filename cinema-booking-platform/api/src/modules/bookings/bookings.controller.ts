@@ -87,7 +87,7 @@ export class BookingsController {
   @Post(':id/cancel')
   @ApiOperation({ summary: 'Box-office cancellation by authorised staff (customers cannot cancel online)' })
   cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelBookingDto) {
-    return this.bookings.cancelBooking(user, id, dto, user.isSuperAdmin || user.roles.includes('ADMIN') ? 'ADMIN' : 'BOX_OFFICE');
+    return this.bookings.cancelBooking(user, id, dto, user.isSuperAdmin ? 'ADMIN' : 'BOX_OFFICE');
   }
 
   @RequirePermissions(PERMISSIONS.BOOKINGS_MANAGE)

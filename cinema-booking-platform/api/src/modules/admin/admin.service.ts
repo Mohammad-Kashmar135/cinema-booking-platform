@@ -8,7 +8,7 @@ import { PrismaService, Tx } from '../../prisma/prisma.service';
 import { AuditService } from '../audit-log/audit.service';
 import { BCRYPT_ROUNDS } from '../auth/auth.service';
 import { TokenService } from '../auth/token.service';
-import { CreateStaffDto, SetStaffPermissionsDto, UpdateStaffDto } from './admin.dto';
+import { CreateStaffDto, UpdateStaffDto } from './admin.dto';
 
 @Injectable()
 export class AdminService {
@@ -38,17 +38,10 @@ export class AdminService {
     return user;
   }
 
-  private async permissionIds(codes: string[]) {
-    if (!codes.length) return [];
-    const perms = await this.prisma.permission.findMany({ where: { code: { in: codes } } });
-    if (perms.length !== codes.length) throw AppError.badRequest('UNKNOWN_PERMISSION', 'Unknown permission code');
-    return perms.map((p) => p.id);
-  }
-
-  private async setRoles(tx: Tx, userId: string, roles: string[]) {
-    const rows = await tx.role.findMany({ where: { code: { in: roles } } });
-    await tx.userRole.deleteMany({ where: { userId } });
-    await tx.userRole.createMany({ data: rows.map((r) => ({ userId, roleId: r.id })) });
+  /** Staff accounts always carry exactly the STAFF_SCANNER role. */
+  private async assignStaffRole(tx: Tx, userId: string) {
+    const role = await tx.role.findUniqueOrThrow({ where: { code: ROLES.STAFF_SCANNER } });
+    await tx.userRole.create({ data: { userId, roleId: role.id } });
   }
 
   async createStaff(dto: CreateStaffDto) {
@@ -56,18 +49,13 @@ export class AdminService {
     const phone = normalizePhone(dto.phone);
     if (await this.prisma.user.findUnique({ where: { email } })) throw AppError.conflict('EMAIL_TAKEN', 'Email is already registered');
     if (phone && (await this.prisma.user.findUnique({ where: { phone } }))) throw AppError.conflict('PHONE_TAKEN', 'Phone is already registered');
-    const permIds = await this.permissionIds(dto.permissions ?? []);
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
     const id = await this.prisma.tx(async (tx) => {
       const user = await tx.user.create({
         data: { name: dto.name, email, phone, passwordHash, passwordChangedAt: new Date(), emailVerifiedAt: new Date(), preferredLanguage: 'ar' },
       });
-      await this.setRoles(tx, user.id, dto.roles);
-      if (permIds.length) await tx.userPermission.createMany({ data: permIds.map((permissionId) => ({ userId: user.id, permissionId })) });
-      await this.audit.record(
-        { action: 'staff.create', entity: 'User', entityId: user.id, newValues: { name: dto.name, email, phone, roles: dto.roles, permissions: dto.permissions ?? [] } },
-        tx,
-      );
+      await this.assignStaffRole(tx, user.id);
+      await this.audit.record({ action: 'staff.create', entity: 'User', entityId: user.id, newValues: { name: dto.name, email, phone, roles: [ROLES.STAFF_SCANNER] } }, tx);
       return user.id;
     });
     return toProfile(await this.prisma.user.findUniqueOrThrow({ where: { id }, include: userWithAccess }));
@@ -88,8 +76,7 @@ export class AdminService {
         where: { id },
         data: { name: dto.name, email, phone, status: dto.status, statusChangedAt: dto.status ? new Date() : undefined },
       });
-      if (dto.roles) await this.setRoles(tx, id, dto.roles);
-      if (dto.status === 'DISABLED' || dto.roles) await this.tokens.revokeAll(id, undefined, tx);
+      if (dto.status === 'DISABLED') await this.tokens.revokeAll(id, undefined, tx);
       await this.audit.record(
         {
           action: 'staff.update',
@@ -113,26 +100,6 @@ export class AdminService {
       await this.audit.record({ action: 'staff.set_password', entity: 'User', entityId: id }, tx);
     });
     return { success: true };
-  }
-
-  async setPermissions(id: string, dto: SetStaffPermissionsDto) {
-    const before = await this.loadStaff(id);
-    const ids = await this.permissionIds(dto.permissions);
-    await this.prisma.tx(async (tx) => {
-      await tx.userPermission.deleteMany({ where: { userId: id } });
-      if (ids.length) await tx.userPermission.createMany({ data: ids.map((permissionId) => ({ userId: id, permissionId })) });
-      await this.audit.record(
-        {
-          action: 'staff.set_permissions',
-          entity: 'User',
-          entityId: id,
-          oldValues: before.permissions.map((p) => p.permission.code),
-          newValues: dto.permissions,
-        },
-        tx,
-      );
-    });
-    return toProfile(await this.prisma.user.findUniqueOrThrow({ where: { id }, include: userWithAccess }));
   }
 
   /** Lightweight operational overview for the admin dashboard landing page. */

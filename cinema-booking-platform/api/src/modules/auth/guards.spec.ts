@@ -51,15 +51,16 @@ describe('PermissionsGuard', () => {
     expect(guardWith({ [PERMISSIONS_KEY]: ['backups.restore'] }).canActivate(ctx(sa))).toBe(true);
   });
 
-  it('rejects admins on Super-Admin-only routes even with all permissions', () => {
-    const admin = user({ roles: ['ADMIN'], isStaff: true, permissions: ['movies.manage', 'reports.view'] });
-    expect(() => guardWith({ [SUPER_ADMIN_KEY]: true }).canActivate(ctx(admin))).toThrow(/Super Admin/);
+  it('rejects staff on Super-Admin-only routes even with every permission', () => {
+    const staff = user({ roles: ['STAFF_SCANNER'], isStaff: true, permissions: ['movies.manage', 'reports.view', 'tickets.scan'] });
+    expect(() => guardWith({ [SUPER_ADMIN_KEY]: true }).canActivate(ctx(staff))).toThrow(/Super Admin/);
   });
 
   it('checks staff-only and role requirements', () => {
     expect(() => guardWith({ [STAFF_KEY]: true }).canActivate(ctx(user()))).toThrow(AppError);
     expect(guardWith({ [STAFF_KEY]: true }).canActivate(ctx(user({ isStaff: true, roles: ['STAFF_SCANNER'] })))).toBe(true);
-    expect(() => guardWith({ [ROLES_KEY]: ['STAFF_CLERK'] }).canActivate(ctx(user({ roles: ['STAFF_SCANNER'] })))).toThrow(AppError);
+    expect(() => guardWith({ [ROLES_KEY]: ['CUSTOMER'] }).canActivate(ctx(user({ isStaff: true, roles: ['STAFF_SCANNER'] })))).toThrow(AppError);
+    expect(guardWith({ [ROLES_KEY]: ['STAFF_SCANNER'] }).canActivate(ctx(user({ isStaff: true, roles: ['STAFF_SCANNER'] })))).toBe(true);
   });
 
   it('rejects unauthenticated requests on protected routes', () => {

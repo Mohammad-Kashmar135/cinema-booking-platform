@@ -1,25 +1,27 @@
+/**
+ * The platform has exactly three roles:
+ *  - SUPER_ADMIN   full, unrestricted access (implicit — never needs individual permissions)
+ *  - STAFF_SCANNER box-office staff: scans tickets, sells and confirms walk-in/cash bookings, views bookings
+ *  - CUSTOMER      browses, selects seats, books and pays
+ */
 export const ROLES = {
   SUPER_ADMIN: 'SUPER_ADMIN',
-  ADMIN: 'ADMIN',
   STAFF_SCANNER: 'STAFF_SCANNER',
-  STAFF_CLERK: 'STAFF_CLERK',
   CUSTOMER: 'CUSTOMER',
 } as const;
 export type RoleCode = (typeof ROLES)[keyof typeof ROLES];
 
-export const STAFF_ROLES: RoleCode[] = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.STAFF_SCANNER, ROLES.STAFF_CLERK];
+export const STAFF_ROLES: RoleCode[] = [ROLES.SUPER_ADMIN, ROLES.STAFF_SCANNER];
 
 export const ROLE_DEFINITIONS: { code: RoleCode; nameEn: string; nameAr: string }[] = [
   { code: ROLES.SUPER_ADMIN, nameEn: 'Super Admin', nameAr: 'المدير العام' },
-  { code: ROLES.ADMIN, nameEn: 'Admin', nameAr: 'مدير' },
-  { code: ROLES.STAFF_SCANNER, nameEn: 'Staff — Ticket Scanner', nameAr: 'موظف — ماسح التذاكر' },
-  { code: ROLES.STAFF_CLERK, nameEn: 'Staff — Box Office Clerk', nameAr: 'موظف — شباك التذاكر' },
+  { code: ROLES.STAFF_SCANNER, nameEn: 'Staff — Scanner & Box Office', nameAr: 'موظف — ماسح التذاكر وشباك التذاكر' },
   { code: ROLES.CUSTOMER, nameEn: 'Customer', nameAr: 'عميل' },
 ];
 
 /**
- * Granular permission catalogue. Admins receive these individually.
- * Permissions marked superAdminOnly can never be granted — they are implicit to Super Admin.
+ * Granular permission catalogue. The Super Admin holds every permission implicitly;
+ * the STAFF_SCANNER role carries an editable default set (see ROLE_DEFAULT_PERMISSIONS).
  */
 export const PERMISSIONS = {
   MOVIES_MANAGE: 'movies.manage',
@@ -81,8 +83,7 @@ export const PERMISSION_DEFINITIONS: {
   { code: 'backups.restore', group: 'platform', descriptionEn: 'Restore database backups', descriptionAr: 'استعادة النسخ الاحتياطية' },
 ];
 
-/** Default operational permissions attached to the staff roles. */
+/** Default operational permissions attached to the staff role. */
 export const ROLE_DEFAULT_PERMISSIONS: Partial<Record<RoleCode, PermissionCode[]>> = {
-  STAFF_SCANNER: ['tickets.scan'],
-  STAFF_CLERK: ['box_office.sell', 'bookings.view', 'bookings.cancel'],
+  STAFF_SCANNER: ['tickets.scan', 'box_office.sell', 'bookings.view', 'bookings.cancel'],
 };

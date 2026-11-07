@@ -195,8 +195,7 @@ npm run dev
 | الدور | البريد الإلكتروني | كلمة المرور |
 |---|---|---|
 | المدير العام | قيمة `SEED_SUPERADMIN_EMAIL` (الافتراضي `superadmin@cinema.local`) | قيمة `SEED_SUPERADMIN_PASSWORD` |
-| مدير (كل الصلاحيات عدا النسخ الاحتياطي) | `admin@cinema.local` | `Admin12345` |
-| موظف شباك + ماسح تذاكر | `clerk@cinema.local` | `Staff12345` |
+| موظف (ماسح تذاكر وشباك تذاكر) | `clerk@cinema.local` | `Staff12345` |
 | عميل | `customer@cinema.local` | `Customer123` |
 
 ### جولة سريعة

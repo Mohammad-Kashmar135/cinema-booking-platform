@@ -246,13 +246,11 @@ interface PaymentGateway {
 
 | Role | Access |
 |---|---|
-| **Super Admin** | Everything, implicitly. Exclusively: staff and admin accounts, manual password setting, permission management, platform settings (including taxes/fees and hold duration), notification templates, maintenance. |
-| **Admin** | Only the permissions individually granted to them. |
-| **Staff Scanner** | `tickets.scan` by default. |
-| **Staff Clerk** | `box_office.sell`, `bookings.view`, `bookings.cancel` by default. |
+| **Super Admin** | Everything, implicitly. Exclusively: staff accounts, manual password setting, the default permissions of the staff role, platform settings (including taxes/fees and hold duration), notification templates, maintenance. |
+| **Staff Scanner** | `tickets.scan`, `box_office.sell`, `bookings.view`, `bookings.cancel` by default (editable by the Super Admin). |
 | **Customer** | Own data only. |
 
-A staff member can hold both staff roles. Permission codes (`api/src/common/constants/rbac.ts`): `movies.manage`, `genres.manage`, `halls.manage`, `showtimes.manage`, `showtimes.cancel`, `pricing.manage`, `discounts.manage`, `promo_codes.manage`, `banners.manage`, `bookings.view`, `bookings.manage`, `bookings.cancel`, `box_office.sell`, `tickets.scan`, `customers.view`, `customers.manage`, `payments.view`, `refunds.manage`, `wallet.manage`, `support.manage`, `reports.view`, `audit.view`, `backups.manage`, `backups.restore`.
+There are exactly three roles (the former Admin and Staff Clerk roles were retired). Permission codes (`api/src/common/constants/rbac.ts`): `movies.manage`, `genres.manage`, `halls.manage`, `showtimes.manage`, `showtimes.cancel`, `pricing.manage`, `discounts.manage`, `promo_codes.manage`, `banners.manage`, `bookings.view`, `bookings.manage`, `bookings.cancel`, `box_office.sell`, `tickets.scan`, `customers.view`, `customers.manage`, `payments.view`, `refunds.manage`, `wallet.manage`, `support.manage`, `reports.view`, `audit.view`, `backups.manage`, `backups.restore`.
 
 The frontend hides what a user cannot do, but **every rule is enforced by backend guards**; the E2E suite calls protected endpoints directly with each role to prove it.
 
