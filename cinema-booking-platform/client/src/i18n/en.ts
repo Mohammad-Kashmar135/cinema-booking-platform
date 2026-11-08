@@ -384,6 +384,13 @@ const en = {
     syncNow: 'Sync now',
     synced: '{{count}} scans synced',
     title: 'Ticket scanner',
+    reason: {
+      ALREADY_USED: 'This ticket was already scanned and admitted.',
+      INVALID: 'No matching ticket was found for this code.',
+      CANCELLED: 'This booking was cancelled — the ticket is not valid.',
+      NOT_TODAY: 'Outside the admission window for this showtime.',
+      OFFLINE_CONFLICT: 'Already admitted on another device — flagged for review.',
+    },
     waiting: 'Point the camera at a ticket QR code.',
   },
 
@@ -479,6 +486,7 @@ const en = {
     active: 'Active',
     ageRating: 'Age rating',
     allMovies: 'All movies',
+    paymentMethod: 'Payment method',
     allMoviesHint: 'Untick to limit the code to specific movies.',
     always: 'Always',
     basePrice: 'Base price (SYP)',

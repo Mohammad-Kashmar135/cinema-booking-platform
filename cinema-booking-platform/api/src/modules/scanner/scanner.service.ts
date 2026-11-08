@@ -19,7 +19,7 @@ import { parseQrPayload, presentTicket, ticketInclude, TicketWithDetails } from 
 export interface ScanResponse {
   result: ScanResult;
   ticket?: ReturnType<typeof presentTicket>;
-  booking?: { id: string; bookingNumber: string; customerName: string; seats: string[] };
+  booking?: { id: string; bookingNumber: string; customerName: string; seats: string[]; paymentMethod: string | null };
   previousUse?: { usedAt: Date | null; deviceId: string | null; employee?: string | null };
   scannedAt: Date;
   clientScanId?: string;
@@ -38,14 +38,31 @@ export class ScannerService {
   private async load(token: string) {
     return this.prisma.ticket.findUnique({
       where: { token },
-      include: { ...ticketInclude, usedBy: { select: { name: true } }, booking: { include: { ...ticketInclude.booking.include, seats: { where: { status: 'SOLD' } } } } },
+      include: {
+        ...ticketInclude,
+        usedBy: { select: { name: true } },
+        booking: {
+          include: {
+            ...ticketInclude.booking.include,
+            seats: { where: { status: 'SOLD' } },
+            payments: { where: { status: 'SUCCEEDED' }, orderBy: { createdAt: 'desc' }, take: 1, select: { method: true } },
+          },
+        },
+      },
     });
   }
 
-  private present(t: TicketWithDetails & { booking: { seats: { seatLabel: string }[] } }) {
+  private present(t: TicketWithDetails & { booking: { userId: string | null; seats: { seatLabel: string }[]; payments: { method: string }[] } }) {
     return {
       ticket: presentTicket(t),
-      booking: { id: t.booking.id, bookingNumber: t.booking.bookingNumber, customerName: t.booking.customerName, seats: t.booking.seats.map((s) => s.seatLabel) },
+      booking: {
+        id: t.booking.id,
+        bookingNumber: t.booking.bookingNumber,
+        // Box-office sales without a linked customer account are shown as walk-ins.
+        customerName: t.booking.userId ? t.booking.customerName : t.booking.customerName || 'Walk-in',
+        seats: t.booking.seats.map((s) => s.seatLabel),
+        paymentMethod: t.booking.payments[0]?.method ?? null,
+      },
     };
   }
 

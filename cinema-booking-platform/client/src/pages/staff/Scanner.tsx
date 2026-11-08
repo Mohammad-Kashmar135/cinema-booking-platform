@@ -19,8 +19,38 @@ interface ScanView {
   bookingNumber?: string;
   customerName?: string;
   seats?: string[];
+  paymentMethod?: string | null;
   previousUse?: { usedAt: string | null; deviceId: string | null; employee?: string | null };
   at: number;
+}
+
+/**
+ * Two short programmatic tones via the Web Audio API — no audio files shipped. A rising
+ * two-note chime for a valid scan, a lower buzzing double-note for a rejected one.
+ */
+function playChime(ok: boolean) {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const notes = ok ? [880, 1318.5] : [220, 174.6];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = ok ? 'sine' : 'square';
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + i * 0.12;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.18, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.12);
+    });
+    setTimeout(() => void ctx.close(), 400);
+  } catch {
+    /* Web Audio unavailable — silent fallback */
+  }
 }
 
 interface ManifestEntry {
@@ -138,8 +168,10 @@ export default function ScannerPage() {
 
   const show = useCallback((v: ScanView) => {
     setView(v);
-    setHistory((h) => [v, ...h].slice(0, 15));
-    if ('vibrate' in navigator) navigator.vibrate(v.result === 'VALID' ? 80 : [60, 60, 160]);
+    setHistory((h) => [v, ...h].slice(0, 10));
+    const ok = v.result === 'VALID';
+    if ('vibrate' in navigator) navigator.vibrate(ok ? [100] : [50, 50, 50]);
+    playChime(ok);
   }, []);
 
   /** Offline validation against the hashed manifest; the scan is queued for later sync. */
@@ -192,7 +224,7 @@ export default function ScannerPage() {
         const r = await api.post<{
           result: Result;
           ticket?: { seat: string; movie: { title: string; titleAr: string | null }; showtime: { startsAt: string }; hall: { nameEn: string; nameAr: string }; level: { nameEn: string; nameAr: string }; row: { code: string } };
-          booking?: { bookingNumber: string; customerName: string; seats: string[] };
+          booking?: { bookingNumber: string; customerName: string; seats: string[]; paymentMethod: string | null };
           previousUse?: ScanView['previousUse'];
         }>('/scanner/scan', { payload, deviceId: device, clientScanId });
         show({
@@ -206,6 +238,7 @@ export default function ScannerPage() {
           bookingNumber: r.booking?.bookingNumber,
           customerName: r.booking?.customerName,
           seats: r.booking?.seats,
+          paymentMethod: r.booking?.paymentMethod,
           previousUse: r.previousUse,
           at: Date.now(),
         });
@@ -336,21 +369,22 @@ export default function ScannerPage() {
         <section className="stack">
           {view ? (
             <div className={`scan-result ${view.result}`} aria-live="assertive">
-              <h2>{t(`scanResult.${view.result}`)}</h2>
+              <h2>{view.result === 'VALID' ? '🎬 ' : '❌ '}{t(`scanResult.${view.result}`)}</h2>
+              {view.result !== 'VALID' && <p className="muted">{t(`scanner.reason.${view.result}`)}</p>}
               {view.offline && <p className="muted">{t('scanner.offlineResult')}</p>}
               {view.seat && (
                 <dl className="kv">
-                  <dt>{t('ticket.seat')}</dt>
+                  <dt>🎫 {t('ticket.seat')}</dt>
                   <dd>
                     <strong className="ltr" style={{ fontSize: '1.6rem' }}>
                       {view.seat}
                     </strong>
                   </dd>
-                  <dt>{t('booking.movie')}</dt>
+                  <dt>🎬 {t('booking.movie')}</dt>
                   <dd>{view.movie}</dd>
-                  <dt>{t('booking.showtime')}</dt>
+                  <dt>📅 {t('booking.showtime')}</dt>
                   <dd>{dateTime(view.startsAt)}</dd>
-                  <dt>{t('ticket.hall')}</dt>
+                  <dt>🏛️ {t('ticket.hall')}</dt>
                   <dd>
                     {view.hall} — {view.level} — {view.row}
                   </dd>
@@ -358,7 +392,7 @@ export default function ScannerPage() {
                   <dd className="ltr">{view.bookingNumber}</dd>
                   {view.customerName && (
                     <>
-                      <dt>{t('admin.customer')}</dt>
+                      <dt>👤 {t('admin.customer')}</dt>
                       <dd>{view.customerName}</dd>
                     </>
                   )}
@@ -368,22 +402,29 @@ export default function ScannerPage() {
                       <dd className="ltr">{view.seats.join(', ')}</dd>
                     </>
                   )}
+                  {view.paymentMethod && (
+                    <>
+                      <dt>💳 {t('fields.paymentMethod')}</dt>
+                      <dd>{t(`payment.${view.paymentMethod}`, view.paymentMethod)}</dd>
+                    </>
+                  )}
                 </dl>
               )}
               {view.previousUse && (
                 <p style={{ marginBlockStart: '0.75rem' }}>
-                  {t('scanner.previousUse', { at: dateTime(view.previousUse.usedAt), device: view.previousUse.deviceId ?? '—', employee: view.previousUse.employee ?? '—' })}
+                  ⏰ {t('scanner.previousUse', { at: dateTime(view.previousUse.usedAt), device: view.previousUse.deviceId ?? '—', employee: view.previousUse.employee ?? '—' })}
                 </p>
               )}
             </div>
           ) : (
             <div className="panel muted">{t('scanner.waiting')}</div>
           )}
-          {history.length > 1 && (
+          {history.length > 0 && (
             <div className="panel">
               <h4>{t('scanner.recent')}</h4>
-              {history.slice(1).map((h) => (
+              {history.map((h) => (
                 <div key={h.at} className="row between">
+                  <span>{h.result === 'VALID' ? '🎬' : '❌'} {h.movie ?? '—'}</span>
                   <span className="ltr">{h.seat ?? '—'}</span>
                   <span className="muted">{t(`scanResult.${h.result}`)}</span>
                   <small className="faint">{time(new Date(h.at))}</small>

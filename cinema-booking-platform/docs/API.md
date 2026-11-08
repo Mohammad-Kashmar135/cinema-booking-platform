@@ -291,7 +291,7 @@ _165 operations across 26 groups — generated from `docs/openapi.json`._
 |---|---|---|---|
 | `GET` | `/api/scanner/logs` | Bearer | Scan audit log (own scans; all scans with bookings.view) |
 | `GET` | `/api/scanner/manifest` | Bearer | Hashed ticket manifest (showtimes in the next 24h) for offline validation |
-| `POST` | `/api/scanner/scan` | Bearer | Validate a ticket QR and mark it used (duplicate scans are rejected) |
+| `POST` | `/api/scanner/scan` | Bearer | Validate a ticket QR and mark it used (duplicate scans are rejected); response includes enriched movie/showtime/hall/seat, customer name (or "Walk-in") and payment method |
 | `POST` | `/api/scanner/sync` | Bearer | Synchronise the offline scan queue with conflict detection |
 
 ### settings
