@@ -90,11 +90,11 @@ export class SettingsService {
   /** All settings with secret fields (SMTP password, SMS tokens) masked — safe to return from the API. */
   async getAllMasked(): Promise<PlatformSettings> {
     const all = await this.getAll();
-    const masked = structuredClone(all) as Record<string, unknown>;
+    const masked = structuredClone(all) as unknown as Record<string, unknown>;
     for (const group of Object.keys(SECRET_SETTINGS_FIELDS) as SettingsGroup[]) {
       masked[group] = this.maskGroup(group, all[group]);
     }
-    return masked as PlatformSettings;
+    return masked as unknown as PlatformSettings;
   }
 
   async get<K extends SettingsGroup>(group: K): Promise<PlatformSettings[K]> {
