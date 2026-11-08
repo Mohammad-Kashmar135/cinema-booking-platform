@@ -250,7 +250,12 @@ export class BookingsService implements OnModuleInit {
     return booking;
   }
 
-  async checkout(user: AuthUser, bookingId: string, method: 'SHAM_CASH' | 'IN_CINEMA') {
+  /**
+   * Customers only ever pay online with Sham Cash here. Reserving the seats to pay in person is a
+   * staff-only action (`BookingsService.boxOfficeSale` with `PAY_AT_CINEMA`) performed at the
+   * counter once the customer has actually arrived — it is not a self-service checkout choice.
+   */
+  async checkout(user: AuthUser, bookingId: string, method: 'SHAM_CASH') {
     const booking = await this.ownedPending(user, bookingId);
     if (booking.total === 0) {
       // Fully discounted booking: nothing to collect, confirm straight away.
@@ -264,23 +269,7 @@ export class BookingsService implements OnModuleInit {
       await this.afterConfirmed(bookingId);
       return { status: 'CONFIRMED' as const, booking: await this.detail(bookingId) };
     }
-    if (method === 'IN_CINEMA') {
-      const { inCinemaHoldMinutes } = await this.settings.get('booking');
-      const showtime = await this.prisma.showtime.findUniqueOrThrow({ where: { id: booking.showtimeId } });
-      // The hold is extended once (never indefinitely) and never beyond the showtime start.
-      const until = booking.payAtVenue ? booking.holdExpiresAt! : new Date(Math.min(Date.now() + inCinemaHoldMinutes * 60_000, showtime.startsAt.getTime()));
-      if (until <= new Date()) throw AppError.conflict('SHOWTIME_STARTED', 'Showtime has already started');
-      const updated = await this.prisma.booking.updateMany({
-        where: { id: bookingId, status: 'PENDING_PAYMENT' },
-        data: { payAtVenue: true, holdExpiresAt: until },
-      });
-      if (updated.count !== 1) throw AppError.conflict('HOLD_EXPIRED', 'Your seat hold has expired. Please select seats again.');
-      await this.audit.record({ action: 'booking.pay_at_venue', entity: 'Booking', entityId: bookingId, newValues: { holdExpiresAt: until } });
-      return { status: 'PAY_AT_CINEMA' as const, holdExpiresAt: until, booking: await this.detail(bookingId) };
-    }
     const { payment, checkoutUrl } = await this.payments.startOnline(booking, 'SHAM_CASH');
-    // Paying online supersedes a previous "pay at the cinema" choice (the original hold timer keeps running).
-    if (booking.payAtVenue) await this.prisma.booking.update({ where: { id: bookingId }, data: { payAtVenue: false } });
     return { status: 'PAYMENT_REQUIRED' as const, paymentId: payment.id, method, checkoutUrl, amount: payment.amount, holdExpiresAt: booking.holdExpiresAt };
   }
 
@@ -386,12 +375,21 @@ export class BookingsService implements OnModuleInit {
   // ───────────────────────── Box office ─────────────────────────
 
   /** Walk-in sale by authorised staff: seats sold, payment recorded and tickets issued atomically. */
+  /**
+   * Walk-in sale at the counter. `paymentMethod: 'PAY_AT_CINEMA'` is a staff-only reservation for a
+   * customer standing at the counter who is not paying this instant (e.g. stepping out to an ATM):
+   * seats are held and the booking appears on the same "awaiting payment" worklist as an online
+   * pay-at-the-cinema hold, to be confirmed with `confirmCash` minutes later. No payment is recorded
+   * and no tickets are issued until then. Every other method sells and issues tickets immediately.
+   */
   async boxOfficeSale(staff: AuthUser, dto: BoxOfficeBookingDto) {
     const cfg = await this.settings.get('booking');
     if (dto.seatIds.length > cfg.maxSeatsPerBooking) throw AppError.badRequest('MAX_SEATS_EXCEEDED', 'Too many seats', { max: cfg.maxSeatsPerBooking });
     const st = await this.prisma.showtime.findUnique({ where: { id: dto.showtimeId } });
     if (!st || st.status !== 'SCHEDULED') throw AppError.conflict('SHOWTIME_NOT_SCHEDULED', 'Showtime is not open for sale');
     if (st.startsAt <= new Date()) throw AppError.conflict('SHOWTIME_STARTED', 'Showtime has already started');
+    const reserve = dto.paymentMethod === 'PAY_AT_CINEMA';
+    const holdExpiresAt = reserve ? new Date(Math.min(Date.now() + cfg.inCinemaHoldMinutes * 60_000, st.startsAt.getTime())) : null;
     const phone = normalizePhone(dto.customerPhone)!;
     let bookingId = '';
     let released: string[] = [];
@@ -421,6 +419,8 @@ export class BookingsService implements OnModuleInit {
             discountId: quote.appliedDiscount?.kind === 'DISCOUNT' ? quote.appliedDiscount.id : null,
             promoCodeId: quote.appliedDiscount?.kind === 'PROMO_CODE' ? quote.appliedDiscount.id : null,
             createdById: staff.id,
+            payAtVenue: reserve,
+            holdExpiresAt,
             seats: {
               create: quote.seats.map((s) => ({ showtimeId: dto.showtimeId, seatId: s.seatId, seatLabel: s.label, levelCode: s.levelCode, sectionCode: s.sectionCode, price: s.price, status: 'HELD' })),
             },
@@ -428,6 +428,18 @@ export class BookingsService implements OnModuleInit {
         });
         bookingId = booking.id;
         if (quote.appliedDiscount?.kind === 'PROMO_CODE') await this.promos.reserve(tx, quote.appliedDiscount.id, null, booking.id, quote.appliedDiscount.amount);
+        if (dto.paymentMethod === 'PAY_AT_CINEMA') {
+          await this.audit.record(
+            {
+              action: 'booking.box_office_reserve',
+              entity: 'Booking',
+              entityId: booking.id,
+              newValues: { seats: quote.seats.map((s) => s.label), total: quote.total, holdExpiresAt, customerName: dto.customerName, customerPhone: phone },
+            },
+            tx,
+          );
+          return;
+        }
         const payment = await this.payments.recordManual(tx, { bookingId: booking.id, method: dto.paymentMethod, amount: quote.total, staffId: staff.id, externalRef: dto.externalRef });
         await this.confirmInTx(tx, booking.id);
         await this.audit.record(
@@ -445,7 +457,7 @@ export class BookingsService implements OnModuleInit {
       throw err;
     }
     for (const id of released) void this.notifications.seatsReleased(id);
-    await this.afterConfirmed(bookingId);
+    if (!reserve) await this.afterConfirmed(bookingId);
     return this.detail(bookingId);
   }
 

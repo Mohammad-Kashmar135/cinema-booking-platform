@@ -71,7 +71,7 @@ export class BookingsController {
 
   @HttpCode(200)
   @Post(':id/checkout')
-  @ApiOperation({ summary: 'Start a Sham Cash payment, or reserve the seats and pay at the cinema (IN_CINEMA)' })
+  @ApiOperation({ summary: 'Start a Sham Cash payment (the only self-service checkout method)' })
   checkout(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckoutDto) {
     return this.bookings.checkout(user, id, dto.method);
   }
@@ -122,7 +122,7 @@ export class BoxOfficeController {
 
   @RequirePermissions(PERMISSIONS.BOX_OFFICE_SELL)
   @Post('bookings')
-  @ApiOperation({ summary: 'Walk-in sale (customer name + phone required, email optional; Cash or Sham Cash recorded)' })
+  @ApiOperation({ summary: 'Walk-in sale (customer name + phone required, email optional; Cash or Sham Cash sells immediately, PAY_AT_CINEMA reserves for the customer to pay minutes later)' })
   sell(@CurrentUser() user: AuthUser, @Body() dto: BoxOfficeBookingDto) {
     return this.bookings.boxOfficeSale(user, dto);
   }

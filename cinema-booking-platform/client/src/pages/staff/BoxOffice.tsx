@@ -6,7 +6,7 @@ import { usePublicSettings } from '../../app/settings';
 import { useErrorText, useToast } from '../../app/toast';
 import { SeatMap } from '../../components/SeatMap';
 import { ErrorBox, Field, Spinner } from '../../components/ui';
-import { api } from '../../lib/api';
+import { api, openForPrint } from '../../lib/api';
 import { cinemaDay, dateTime, dayNum, money, movieTitle, nextDays, time, weekday } from '../../lib/format';
 import type { Booking, MapSeat, Quote, SeatMap as SeatMapData, Showtime } from '../../lib/types';
 import { PriceLines } from '../Booking';
@@ -15,7 +15,7 @@ interface AwaitingBooking extends Booking {
   showtime: Booking['showtime'];
 }
 
-/** Online reservations waiting for the customer to arrive and pay at the cinema. */
+/** Staff-made "pay at the cinema" reservations waiting for the customer to pay at the counter. */
 function AwaitingPayment({ onChanged }: { onChanged: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -92,7 +92,8 @@ export default function BoxOfficePage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<unknown>(null);
-  const [form, setForm] = useState({ customerName: '', customerPhone: '', customerEmail: '', paymentMethod: 'CASH', externalRef: '', promoCode: '' });
+  const [form, setForm] = useState({ customerName: '', customerPhone: '', customerEmail: '', paymentMethod: 'CASH' as 'CASH' | 'SHAM_CASH' | 'PAY_AT_CINEMA', externalRef: '', promoCode: '' });
+  const [printing, setPrinting] = useState(false);
   const [done, setDone] = useState<Booking | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -163,11 +164,33 @@ export default function BoxOfficePage() {
       {done && (
         <div className="alert ok row between" style={{ marginBlockEnd: '1rem' }}>
           <span>
-            {t('boxOffice.sold', { number: done.bookingNumber, seats: done.seats.map((s) => s.seatLabel).join(', ') })}
+            {done.status === 'PENDING_PAYMENT'
+              ? t('boxOffice.reserved', { number: done.bookingNumber, minutes: settings?.booking.inCinemaHoldMinutes ?? 30, seats: done.seats.map((s) => s.seatLabel).join(', ') })
+              : t('boxOffice.sold', { number: done.bookingNumber, seats: done.seats.map((s) => s.seatLabel).join(', ') })}
           </span>
-          <Link className="btn sm" to={`/staff/bookings/${done.id}`}>
-            {t('boxOffice.openTickets')}
-          </Link>
+          <span className="row">
+            {done.status !== 'PENDING_PAYMENT' && (
+              <button
+                className="btn sm"
+                disabled={printing}
+                onClick={async () => {
+                  setPrinting(true);
+                  try {
+                    await openForPrint(`/tickets/booking/${done.id}/pdf`);
+                  } catch (e) {
+                    toast.error(e);
+                  } finally {
+                    setPrinting(false);
+                  }
+                }}
+              >
+                {t('boxOffice.printTicket')}
+              </button>
+            )}
+            <Link className="btn sm" to={`/staff/bookings/${done.id}`}>
+              {t('boxOffice.openTickets')}
+            </Link>
+          </span>
         </div>
       )}
       <AwaitingPayment onChanged={() => void map.refetch()} />
@@ -214,9 +237,10 @@ export default function BoxOfficePage() {
               <input className="input ltr" value={form.promoCode} onChange={(e) => setForm({ ...form, promoCode: e.target.value.toUpperCase() })} />
             </Field>
             <Field label={t('checkout.method')}>
-              <select className="input" value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}>
+              <select className="input" value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value as typeof form.paymentMethod })}>
                 <option value="CASH">{t('payment.CASH')}</option>
                 <option value="SHAM_CASH">{t('payment.SHAM_CASH')}</option>
+                <option value="PAY_AT_CINEMA">{t('payment.PAY_AT_CINEMA')}</option>
               </select>
             </Field>
             {form.paymentMethod === 'SHAM_CASH' && (
@@ -227,7 +251,11 @@ export default function BoxOfficePage() {
             {quoteError ? <div className="alert danger">{errorText(quoteError)}</div> : null}
             {quote && <PriceLines q={quote} />}
             <button className="btn primary lg block" disabled={busy || !selected.size || form.customerName.trim().length < 2 || form.customerPhone.trim().length < 8} onClick={sell}>
-              {quote ? t('boxOffice.sellFor', { amount: money(quote.total) }) : t('boxOffice.sellNow')}
+              {quote
+                ? form.paymentMethod === 'PAY_AT_CINEMA'
+                  ? t('boxOffice.reserveFor', { amount: money(quote.total) })
+                  : t('boxOffice.sellFor', { amount: money(quote.total) })
+                : t('boxOffice.sellNow')}
             </button>
             <p className="faint" style={{ fontSize: 'var(--step--1)' }}>
               {t('boxOffice.recordedAs', { time: dateTime(new Date()) })}

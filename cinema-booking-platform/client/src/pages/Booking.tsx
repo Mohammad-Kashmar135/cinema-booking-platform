@@ -243,7 +243,6 @@ export function CheckoutPage() {
   const booking = useQuery({ queryKey: ['booking', bookingId], queryFn: () => api.get<Booking>(`/bookings/${bookingId}`) });
   const methods = useQuery({ queryKey: ['payment-methods'], queryFn: () => api.get<{ online: string[]; inCinema: boolean; shamCashOnlineConfigured: boolean }>('/payments/methods') });
   const { data: settings } = usePublicSettings();
-  const [method, setMethod] = useState<'SHAM_CASH' | 'IN_CINEMA' | null>(null);
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
 
@@ -255,16 +254,12 @@ export function CheckoutPage() {
   if (booking.error || !booking.data) return <main className="container"><ErrorBox error={booking.error} /></main>;
   const b = booking.data;
   const isExpired = expired || b.status !== 'PENDING_PAYMENT' || (b.holdExpiresAt && new Date(b.holdExpiresAt) < new Date());
-  const inCinemaMinutes = settings?.booking.inCinemaHoldMinutes ?? 30;
 
-  const pay = async (chosen = method) => {
-    if (!chosen) return;
+  const pay = async () => {
     setBusy(true);
     try {
-      const res = await api.post<{ status: string; paymentId?: string; checkoutUrl?: string }>(`/bookings/${bookingId}/checkout`, { method: chosen });
-      if (res.status === 'PAY_AT_CINEMA') {
-        await qc.invalidateQueries({ queryKey: ['booking', bookingId] });
-      } else if (res.status === 'CONFIRMED') {
+      const res = await api.post<{ status: string; paymentId?: string; checkoutUrl?: string }>(`/bookings/${bookingId}/checkout`, { method: 'SHAM_CASH' });
+      if (res.status === 'CONFIRMED') {
         await qc.invalidateQueries();
         toast.show(t('checkout.paid'), 'ok');
         navigate(`/account/bookings/${bookingId}`);
@@ -288,10 +283,7 @@ export function CheckoutPage() {
     }
   };
 
-  const options: { id: 'SHAM_CASH' | 'IN_CINEMA'; title: string; note: string; disabled: boolean }[] = [
-    { id: 'SHAM_CASH', title: t('payment.SHAM_CASH'), note: methods.data?.shamCashOnlineConfigured ? t('checkout.shamNote') : t('checkout.shamUnavailable'), disabled: !methods.data?.shamCashOnlineConfigured },
-    { id: 'IN_CINEMA', title: t('checkout.cinemaTitle'), note: t('checkout.cinemaNote', { minutes: inCinemaMinutes }), disabled: false },
-  ];
+  const shamReady = Boolean(methods.data?.shamCashOnlineConfigured);
 
   return (
     <main className="container">
@@ -314,48 +306,17 @@ export function CheckoutPage() {
         </div>
       ) : (
         <div className="booking-layout">
-          {b.payAtVenue ? (
-            <section className="panel stack">
-              <h3>{t('checkout.reservedTitle')}</h3>
-              <p className="muted">{t('checkout.reservedBody')}</p>
-              <dl className="kv">
-                <dt>{t('booking.number')}</dt>
-                <dd className="ltr">{b.bookingNumber}</dd>
-              </dl>
-              {methods.data?.shamCashOnlineConfigured && (
-                <button className="btn" disabled={busy} onClick={() => { setMethod('SHAM_CASH'); void pay('SHAM_CASH'); }}>
-                  {t('checkout.payOnlineInstead')}
-                </button>
-              )}
-            </section>
-          ) : (
           <section className="panel stack">
             <h3>{t('checkout.method')}</h3>
-            <div className="pay-methods" role="radiogroup" aria-label={t('checkout.method')}>
-              {options.map((o) => (
-                <button
-                  key={o.id}
-                  role="radio"
-                  className="pay-method"
-                  aria-checked={method === o.id}
-                  aria-disabled={o.disabled}
-                  disabled={o.disabled}
-                  onClick={() => setMethod(o.id)}
-                >
-                  <input type="radio" readOnly checked={method === o.id} tabIndex={-1} aria-hidden="true" />
-                  <span>
-                    <strong>{o.title}</strong>
-                    <br />
-                    <small className="muted">{o.note}</small>
-                  </span>
-                </button>
-              ))}
+            <div className="pay-method" aria-disabled={!shamReady}>
+              <strong>{t('payment.SHAM_CASH')}</strong>
+              <br />
+              <small className="muted">{shamReady ? t('checkout.shamNote') : t('checkout.shamUnavailable')}</small>
             </div>
             <p className="faint" style={{ fontSize: 'var(--step--1)' }}>
               {i18n.language === 'ar' ? settings?.booking.ticketPolicyAr : settings?.booking.ticketPolicyEn}
             </p>
           </section>
-          )}
           <aside className="panel summary stack">
             <h3>{movieTitle(b.showtime.movie)}</h3>
             <div className="muted">
@@ -369,11 +330,9 @@ export function CheckoutPage() {
               ))}
             </div>
             <PriceLines q={{ ...b, appliedDiscount: b.promoCode ? { kind: 'PROMO_CODE', label: b.promoCode.code, type: '', value: 0, amount: b.discountAmount } : b.discount ? { kind: 'DISCOUNT', label: localized(b.discount, 'name'), type: '', value: 0, amount: b.discountAmount } : null }} />
-            {!b.payAtVenue && (
-            <button className="btn primary lg block" disabled={!method || busy} onClick={() => pay()}>
-              {method === 'IN_CINEMA' ? t('checkout.reserve') : t('checkout.payNow', { amount: money(b.total) })}
+            <button className="btn primary lg block" disabled={!shamReady || busy} onClick={() => void pay()}>
+              {t('checkout.payNow', { amount: money(b.total) })}
             </button>
-            )}
             <button className="btn ghost block" onClick={release}>
               {t('checkout.releaseSeats')}
             </button>

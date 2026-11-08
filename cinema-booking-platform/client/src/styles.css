@@ -1318,23 +1318,15 @@ table.table {
 .countdown.urgent {
   color: var(--danger);
 }
-.pay-methods {
-  display: grid;
-  gap: 0.6rem;
-}
 .pay-method {
   display: flex;
-  gap: 0.75rem;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.2rem;
   padding: 0.85rem 1rem;
   border-radius: var(--r-md);
-  border: 1px solid var(--rail);
+  border: 1px solid var(--curtain);
   background: var(--velvet);
-  cursor: pointer;
   text-align: start;
-}
-.pay-method[aria-checked='true'] {
-  border-color: var(--curtain);
 }
 .pay-method[aria-disabled='true'] {
   opacity: 0.5;

@@ -44,10 +44,12 @@ export class PaymentsService {
 
   availableMethods() {
     return {
-      // Customers either pay online with Sham Cash or reserve and pay at the cinema.
+      // Customers self-checkout with Sham Cash only. "Pay at the cinema" is a staff-only
+      // reservation made at the box office counter once the customer has arrived — it is not a
+      // self-service checkout method, so it is intentionally absent from `online`.
       online: this.shamCash.enabled ? ['SHAM_CASH'] : [],
-      inCinema: true,
-      boxOffice: ['CASH', 'SHAM_CASH'],
+      inCinema: false,
+      boxOffice: ['CASH', 'SHAM_CASH', 'PAY_AT_CINEMA'],
       shamCashOnlineConfigured: this.shamCash.enabled,
     };
   }

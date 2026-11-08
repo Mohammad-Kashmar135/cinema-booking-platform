@@ -175,9 +175,7 @@ The application checks the same rules first to return friendly errors; the datab
         ├── DELETE /bookings/:id/hold ─────────────────► seats RELEASED (customer abandons)
         ├── hold expires (30 s job) ───────────────────► Booking EXPIRED, seats RELEASED, "seat available" notifications
         ▼
- POST /bookings/:id/checkout  { method }
-        ├── IN_CINEMA: hold extended once to ~30 min (setting booking.inCinemaHoldMinutes), booking.payAtVenue = true;
-        │      staff later call POST /box-office/bookings/:id/confirm-cash (row locked → payment recorded → seats SOLD → tickets)
+ POST /bookings/:id/checkout  { method: "SHAM_CASH" }   # the only self-service method — no customer-selectable "pay at the cinema"
         └── SHAM_CASH (online): Payment PENDING + provider intent → customer redirected to provider
                 │
                 ▼
@@ -192,7 +190,7 @@ The application checks the same rules first to return friendly errors; the datab
 
 **Concurrency.** `POST /bookings` inserts `BookingSeat` rows with status `HELD` inside a transaction. If another request holds or sold any of the seats, the partial unique index rejects the insert and the API returns `SEAT_ALREADY_BOOKED` with the seat labels. Expired holds are released in the same transaction before inserting, so an abandoned hold never blocks a new customer. The E2E suite fires concurrent requests for the same seat and asserts exactly one succeeds.
 
-**Box office.** `POST /box-office/bookings` (permission `box_office.sell`) sells seats directly as `SOLD`, records a `CASH` or `SHAM_CASH` payment with the employee, amount and timestamp, and issues tickets — atomically. Customer name and phone are required, email optional.
+**Box office.** `POST /box-office/bookings` (permission `box_office.sell`) is also the *only* place "pay at the cinema" exists — it is a staff action performed at the counter once the customer has actually arrived, never a self-service choice in the customer's own checkout. `paymentMethod: "CASH"` or `"SHAM_CASH"` sells seats directly as `SOLD`, records the payment with the employee, amount and timestamp, and issues tickets — atomically. `paymentMethod: "PAY_AT_CINEMA"` instead holds the seats (`booking.payAtVenue = true`, `holdExpiresAt` extended to `booking.inCinemaHoldMinutes`, ~30 min by default) without recording a payment or issuing tickets, and the booking joins the same "awaiting payment" worklist as `GET /box-office/awaiting-payment`; staff confirm it minutes later with `POST /box-office/bookings/:id/confirm-cash` (row locked → payment recorded → seats SOLD → tickets). Customer name and phone are required, email optional, for every box-office sale or reservation. Staff can also print a thermal-receipt-ready ticket PDF (`GET /tickets/booking/:id/pdf`) straight from the sale confirmation once tickets exist.
 
 **Cancellation.** Customers have no cancellation endpoint. `POST /bookings/:id/cancel` (permission `bookings.cancel`) records source, reason, time and employee, voids tickets, releases seats and refunds up to the remaining refundable amount to the original method, cash or wallet. Cinema-initiated **showtime cancellation** locks the showtime, cancels every booking and compensates with either a full refund to the original method or a wallet credit (walk-in customers without accounts are refunded).
 

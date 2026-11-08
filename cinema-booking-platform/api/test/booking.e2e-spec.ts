@@ -160,37 +160,50 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     expect((await ctx.http.get(`/api/tickets/booking/${booking.id}`).set(auth(stranger.token))).status).toBe(404);
   });
 
-  it('lets a customer reserve and pay at the cinema; staff confirm the cash and tickets are issued', async () => {
+  it('is a staff-only reservation at the counter: a customer cannot self-select it, only a box-office sale can, and staff later confirm the cash', async () => {
     const c = await createVerifiedCustomer(ctx);
     const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C50] });
-    const res = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' });
-    expect(res.body.status).toBe('PAY_AT_CINEMA');
-    const row = await ctx.prisma.booking.findUniqueOrThrow({ where: { id: hold.body.id } });
+    // The customer's own checkout only ever accepts SHAM_CASH now — IN_CINEMA/PAY_AT_CINEMA is rejected.
+    expect((await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' })).status).toBe(400);
+    expect((await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'PAY_AT_CINEMA' })).status).toBe(400);
+    await ctx.http.post(`/api/bookings/${hold.body.id}/release`).set(auth(c.token));
+
+    const staff = await createStaff(ctx, sa);
+    const res = await ctx.http
+      .post('/api/box-office/bookings')
+      .set(auth(staff.token))
+      .send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C50], customerName: 'Walk In', customerPhone: '0944123456', paymentMethod: 'PAY_AT_CINEMA' });
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe('PENDING_PAYMENT');
+    const row = await ctx.prisma.booking.findUniqueOrThrow({ where: { id: res.body.id } });
     expect(row.payAtVenue).toBe(true);
-    // ~30 minutes (default setting), not the 10-minute online hold.
+    expect(row.source).toBe('BOX_OFFICE');
+    // ~30 minutes (default setting).
     const mins = (row.holdExpiresAt!.getTime() - Date.now()) / 60_000;
     expect(mins).toBeGreaterThan(28);
     expect(mins).toBeLessThanOrEqual(30);
 
-    // Customers cannot confirm their own cash payment.
-    expect((await ctx.http.post(`/api/box-office/bookings/${hold.body.id}/confirm-cash`).set(auth(c.token)).send({ paymentMethod: 'CASH' })).status).toBe(403);
+    // No payment was recorded and no tickets were issued yet.
+    expect(await ctx.prisma.payment.count({ where: { bookingId: res.body.id } })).toBe(0);
+    expect(await ctx.prisma.ticket.count({ where: { bookingId: res.body.id } })).toBe(0);
 
-    const staff = await createStaff(ctx, sa);
     const queue = await ctx.http.get('/api/box-office/awaiting-payment').set(auth(staff.token));
-    expect(queue.body.map((b: { id: string }) => b.id)).toContain(hold.body.id);
+    expect(queue.body.map((b: { id: string }) => b.id)).toContain(res.body.id);
 
-    const confirmed = await ctx.http.post(`/api/box-office/bookings/${hold.body.id}/confirm-cash`).set(auth(staff.token)).send({ paymentMethod: 'CASH' });
+    const confirmed = await ctx.http.post(`/api/box-office/bookings/${res.body.id}/confirm-cash`).set(auth(staff.token)).send({ paymentMethod: 'CASH' });
     expect(confirmed.status).toBe(200);
     expect(confirmed.body.status).toBe('CONFIRMED');
     expect(confirmed.body.tickets).toHaveLength(1);
-    const again = await ctx.http.post(`/api/box-office/bookings/${hold.body.id}/confirm-cash`).set(auth(staff.token)).send({ paymentMethod: 'CASH' });
+    const again = await ctx.http.post(`/api/box-office/bookings/${res.body.id}/confirm-cash`).set(auth(staff.token)).send({ paymentMethod: 'CASH' });
     expect(again.status).toBe(409);
   });
 
-  it('releases unpaid pay-at-the-cinema holds after the deadline', async () => {
-    const c = await createVerifiedCustomer(ctx);
-    const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C51] });
-    await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' });
+  it('releases an unpaid staff-reserved pay-at-the-cinema hold after the deadline', async () => {
+    const staff = await createStaff(ctx, sa);
+    const hold = await ctx.http
+      .post('/api/box-office/bookings')
+      .set(auth(staff.token))
+      .send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C51], customerName: 'Walk In', customerPhone: '0944123456', paymentMethod: 'PAY_AT_CINEMA' });
     await ctx.prisma.booking.update({ where: { id: hold.body.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
     const bookings = ctx.app.get((await import('../src/modules/bookings/bookings.service')).BookingsService);
     await bookings.expireDueHolds();
@@ -215,10 +228,11 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
   });
 
   it('does not expire a booking that was confirmed while the expiry job was running', async () => {
-    const c = await createVerifiedCustomer(ctx);
-    const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C64] });
-    await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' });
     const staff = await createStaff(ctx, sa);
+    const hold = await ctx.http
+      .post('/api/box-office/bookings')
+      .set(auth(staff.token))
+      .send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C64], customerName: 'Walk In', customerPhone: '0944123456', paymentMethod: 'PAY_AT_CINEMA' });
     await ctx.prisma.booking.update({ where: { id: hold.body.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
     const bookings = ctx.app.get((await import('../src/modules/bookings/bookings.service')).BookingsService);
     await Promise.all([

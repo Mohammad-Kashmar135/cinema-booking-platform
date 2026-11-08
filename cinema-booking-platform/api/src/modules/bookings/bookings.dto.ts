@@ -49,9 +49,9 @@ export class BestSeatsQueryDto {
 }
 
 export class CheckoutDto {
-  @ApiProperty({ enum: ['SHAM_CASH', 'IN_CINEMA'], description: 'Pay online with Sham Cash, or reserve the seats and pay at the cinema' })
-  @IsIn(['SHAM_CASH', 'IN_CINEMA'])
-  method!: 'SHAM_CASH' | 'IN_CINEMA';
+  @ApiProperty({ enum: ['SHAM_CASH'], description: 'Pay online with Sham Cash. Reserving to pay at the cinema is a staff-only action at the box office.' })
+  @IsIn(['SHAM_CASH'])
+  method!: 'SHAM_CASH';
 }
 
 export class ConfirmCashDto {
@@ -63,7 +63,9 @@ export class BoxOfficeBookingDto extends SeatSelectionDto {
   @ApiProperty() @Transform(trim) @IsString() @Length(2, 120) customerName!: string;
   @ApiProperty() @Transform(trim) @Matches(PHONE_RULE, { message: 'customerPhone must be a valid phone number' }) customerPhone!: string;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsEmail() customerEmail?: string;
-  @ApiProperty({ enum: ['CASH', 'SHAM_CASH'] }) @IsIn(['CASH', 'SHAM_CASH']) paymentMethod!: 'CASH' | 'SHAM_CASH';
+  @ApiProperty({ enum: ['CASH', 'SHAM_CASH', 'PAY_AT_CINEMA'], description: 'Cash or Sham Cash sells and issues tickets immediately; PAY_AT_CINEMA holds the seats for the customer to pay minutes later (staff-only reservation)' })
+  @IsIn(['CASH', 'SHAM_CASH', 'PAY_AT_CINEMA'])
+  paymentMethod!: 'CASH' | 'SHAM_CASH' | 'PAY_AT_CINEMA';
   @ApiPropertyOptional({ description: 'Sham Cash transaction reference' }) @IsOptional() @IsString() @MaxLength(120) externalRef?: string;
 }
 

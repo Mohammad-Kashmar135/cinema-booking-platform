@@ -154,6 +154,21 @@ export async function download(path: string, fallbackName: string): Promise<void
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/** Fetches a PDF and opens it in a new tab for the browser's native viewer (print icon included) — for counter staff printing a ticket on demand, rather than saving a file. */
+export async function openForPrint(path: string): Promise<void> {
+  const go = () => fetch(`${API_BASE}${path}`, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, credentials: 'include' });
+  let res = await go();
+  if (res.status === 401 && (await refreshSession())) res = await go();
+  if (!res.ok) {
+    const data = (await parse(res)) as { code?: string; message?: string };
+    throw new ApiError(res.status, data?.code ?? 'ERROR', data?.message ?? res.statusText);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export function qs(params: Record<string, string | number | boolean | undefined | null>): string {
   const s = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') s.set(k, String(v));

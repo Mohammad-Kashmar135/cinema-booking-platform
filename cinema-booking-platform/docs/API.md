@@ -37,7 +37,7 @@ POST /api/auth/logout | /api/auth/logout-all
 GET  /api/showtimes/{id}/seats                                   seat map with states and prices
 POST /api/bookings/quote        { showtimeId, seatIds, promoCode? }   price preview (no hold)
 POST /api/bookings              { showtimeId, seatIds, promoCode? }   holds seats, starts the timer → booking PENDING_PAYMENT
-POST /api/bookings/{id}/checkout { method: "SHAM_CASH" | "IN_CINEMA" }   # IN_CINEMA = reserve ~30 min, pay at the box office
+POST /api/bookings/{id}/checkout { method: "SHAM_CASH" }   # the only self-service method; "pay at the cinema" is staff-only, see POST /api/box-office/bookings
 POST /api/bookings/{id}/payments/{paymentId}/verify              server-side verification → CONFIRMED + tickets
 GET  /api/tickets/booking/{bookingId}  ·  /pdf                    tickets (one QR per seat)
 ```
@@ -129,7 +129,7 @@ _165 operations across 26 groups — generated from `docs/openapi.json`._
 | `POST` | `/api/bookings/quote` | Bearer | Price breakdown (seat prices, best single discount, fees, tax, total) without holding seats |
 | `GET` | `/api/bookings/{id}` | Bearer |  |
 | `POST` | `/api/bookings/{id}/cancel` | Bearer | Box-office cancellation by authorised staff (customers cannot cancel online) |
-| `POST` | `/api/bookings/{id}/checkout` | Bearer | Pay with Wallet (instant, full amount only) or start a Mock / Sham Cash payment |
+| `POST` | `/api/bookings/{id}/checkout` | Bearer | Start a Sham Cash payment (the only self-service checkout method) |
 | `PATCH` | `/api/bookings/{id}/correction` | Bearer | Correct customer details (reason mandatory, audited) |
 | `DELETE` | `/api/bookings/{id}/hold` | Bearer | Abandon an unpaid hold (releases the seats) |
 | `POST` | `/api/bookings/{id}/move-seat` | Bearer | Move a sold seat to another available seat (reason mandatory, audited) |
@@ -140,7 +140,7 @@ _165 operations across 26 groups — generated from `docs/openapi.json`._
 
 | Method | Path | Auth | Summary |
 |---|---|---|---|
-| `POST` | `/api/box-office/bookings` | Bearer | Walk-in sale (customer name + phone required, email optional; Cash or Sham Cash recorded) |
+| `POST` | `/api/box-office/bookings` | Bearer | Walk-in sale (customer name + phone required, email optional); Cash or Sham Cash sells and issues tickets immediately, PAY_AT_CINEMA reserves for the customer to pay minutes later (staff-only) |
 | `POST` | `/api/box-office/quote` | Bearer |  |
 
 ### discounts
