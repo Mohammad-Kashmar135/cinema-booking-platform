@@ -674,7 +674,6 @@ const en = {
   settings: {
     changeReason: 'Reason for change (recorded in the audit log)',
     currencyNote: 'Currency is fixed to Syrian Pound (SYP).',
-    smtpNote: 'SMTP credentials are configured only via server environment variables.',
     uploadLogo: 'Upload logo',
     groups: {
       cinema: 'Cinema',
@@ -684,6 +683,8 @@ const en = {
       security: 'Security & OTP',
       notifications: 'Notifications',
       backups: 'Backups',
+      communications: 'Communications',
+      smsGateway: 'SMS gateway',
     },
     cinema: {
       nameEn: 'Cinema name (English)',
@@ -718,6 +719,39 @@ const en = {
     },
     notifications: { reminderHoursBefore: 'Showtime reminder (hours before)' },
     backups: { retentionCount: 'Backups to keep (retention)' },
+    communications: {
+      smtpHost: 'SMTP host',
+      smtpPort: 'SMTP port',
+      smtpSecure: 'Use TLS/SSL',
+      smtpUser: 'SMTP username',
+      smtpPass: 'SMTP password',
+      smtpFrom: 'From address',
+    },
+    smsGateway: {
+      provider: 'Provider',
+      httpUrl: 'Gateway URL',
+      httpToken: 'Gateway token',
+      sender: 'Sender ID',
+      twilioAccountSid: 'Twilio Account SID',
+      twilioAuthToken: 'Twilio Auth Token',
+      twilioFromNumber: 'Twilio from number',
+      options: {
+        provider: { MOCK: 'Mock (development)', HTTP: 'Generic HTTP gateway', TWILIO: 'Twilio' },
+      },
+    },
+    status: {
+      connected: 'Connected',
+      failing: 'Connection failed',
+      notConfigured: 'Not configured',
+      recheck: 'Re-check',
+      sendTestEmail: 'Send test email',
+      sendTestSms: 'Send test SMS',
+      testEmailPlaceholder: 'Leave blank to send to your own account email',
+      testPhonePlaceholder: '+963 9xx xxx xxx',
+      testSent: 'Test message sent',
+      testMock: 'Captured by the development mock outbox (not actually delivered)',
+      testFailed: 'Test send failed',
+    },
   },
 
   notifAdmin: {

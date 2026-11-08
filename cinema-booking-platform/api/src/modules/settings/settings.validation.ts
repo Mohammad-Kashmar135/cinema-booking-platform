@@ -60,5 +60,22 @@ export function validateSettingsGroup(group: SettingsGroup, value: PlatformSetti
     case 'backups':
       intIn('backups.retentionCount', v.retentionCount, 1, 100);
       break;
+    case 'communications':
+      str('communications.smtpHost', v.smtpHost, 255);
+      intIn('communications.smtpPort', v.smtpPort, 1, 65535);
+      if (typeof v.smtpSecure !== 'boolean') fail('communications.smtpSecure', 'must be boolean');
+      str('communications.smtpUser', v.smtpUser, 255);
+      str('communications.smtpPass', v.smtpPass, 1000);
+      str('communications.smtpFrom', v.smtpFrom, 255);
+      break;
+    case 'smsGateway':
+      if (!['MOCK', 'HTTP', 'TWILIO'].includes(v.provider as string)) fail('smsGateway.provider', 'must be MOCK, HTTP or TWILIO');
+      str('smsGateway.httpUrl', v.httpUrl, 500);
+      str('smsGateway.httpToken', v.httpToken, 1000);
+      str('smsGateway.sender', v.sender, 30);
+      str('smsGateway.twilioAccountSid', v.twilioAccountSid, 100);
+      str('smsGateway.twilioAuthToken', v.twilioAuthToken, 1000);
+      str('smsGateway.twilioFromNumber', v.twilioFromNumber, 30);
+      break;
   }
 }

@@ -298,10 +298,14 @@ _165 operations across 26 groups — generated from `docs/openapi.json`._
 
 | Method | Path | Auth | Summary |
 |---|---|---|---|
-| `GET` | `/api/settings` | Bearer | All platform settings (Super Admin) |
+| `GET` | `/api/settings` | Bearer | All platform settings (Super Admin); secret fields (SMTP password, SMS tokens) are masked |
 | `POST` | `/api/settings/logo` | Bearer |  |
 | `GET` | `/api/settings/public` | Public | Public cinema identity, currency, fees and booking limits |
 | `PATCH` | `/api/settings/{group}` | Bearer | Update one settings group (Super Admin) |
+| `GET` | `/api/settings/communications/status` | Bearer | Whether SMTP is configured and a live connection check (✅/❌) |
+| `POST` | `/api/settings/communications/test-email` | Bearer | Send a test email with the current SMTP settings |
+| `GET` | `/api/settings/sms-gateway/status` | Bearer | Whether an SMS gateway is configured (✅/❌) |
+| `POST` | `/api/settings/sms-gateway/test-sms` | Bearer | Send a test SMS with the current gateway settings |
 
 ### showtimes
 

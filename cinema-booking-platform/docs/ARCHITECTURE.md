@@ -16,6 +16,7 @@ This document describes how the Cinema Booking Platform is built and why. It is 
 - [12. Authorisation (RBAC)](#12-authorisation-rbac)
 - [13. Audit log](#13-audit-log)
 - [14. Notifications](#14-notifications)
+  - [14a. OTP delivery, encrypted settings secrets](#14a-otp-delivery-encrypted-settings-secrets)
 - [15. Backups and maintenance](#15-backups-and-maintenance)
 - [16. Background jobs](#16-background-jobs)
 - [17. Security controls](#17-security-controls)
@@ -265,7 +266,14 @@ The frontend hides what a user cannot do, but **every rule is enforced by backen
 - **Events:** booking confirmation, payment confirmation, ticket issued, showtime reminder (default 24 h before, configurable), discount alert, new movie, showtime changed, seat available — plus OTP and backup-failure alerts.
 - **Templates:** per event × channel × language, with `{{variables}}` (HTML-escaped in email). The Super Admin can edit, enable/disable, preview, send a test email and restore defaults. Every send is recorded in the delivery log (sent / failed / skipped).
 - **Retention:** in-app notifications are kept until the user deletes them.
-- **Credentials:** SMTP settings exist only in environment variables; the dashboard only shows whether SMTP is configured.
+- **Credentials:** SMTP and SMS gateway credentials live in the `communications` / `smsGateway` settings groups (Super Admin → Settings → Communications / SMS Gateway), not only in environment variables; the legacy `SMTP_*`/`SMS_*` env vars remain a fallback for zero-config deployments when the settings-table group is empty. See §14a.
+
+### 14a. OTP delivery, encrypted settings secrets
+
+- **Email OTP:** `MailService` renders the branded "سلمية سينما" / "Salamiyah Cinema" OTP template (Arabic: `رمز التحقق الخاص بك في سينما سلمية هو: {{code}} — صالح لمدة ال {{minutes}} دقيقة. لا تشارك هذا الرمز مع أحد.`; English: `Your verification code for Salamiyah Cinema is: {{code}} — valid for {{minutes}} minutes. Do not share this code.`) and sends it via Nodemailer, using the `communications` settings group (host, port, secure, user, password, from address) with env-var fallback. `OTP_DEV_ECHO=true` keeps returning the code in the API response in development regardless of delivery success.
+- **SMS OTP:** `SmsService` supports three providers selected by the `smsGateway.provider` setting: `MOCK` (development, writes to the in-memory mock outbox), `HTTP` (generic gateway: POSTs `{to, from, text}` as JSON with a bearer token to a configured URL), and `TWILIO` (calls the Twilio Messages REST API directly over `fetch()` — no `twilio` SDK dependency, so it works without any package install). Arabic SMS text: `سينما سلمية: رمز التحقق {{code}} - صالح {{minutes}} دقائق`.
+- **Super Admin settings UI:** "Communications" (SMTP host/port/secure/user/password/from, a ✅/❌ live connection-status indicator backed by `transporter.verify()`, and a "Send Test Email" button) and "SMS Gateway" (provider select plus the fields for the chosen provider, a ✅/❌ configured indicator, and a "Send Test SMS" button) sections, both under `GET/PATCH /api/settings/{communications|smsGateway}` plus the dedicated `.../status` and `.../test-email` | `.../test-sms` endpoints.
+- **Encryption at rest:** secret fields (`communications.smtpPass`, `smsGateway.httpToken`, `smsGateway.twilioAuthToken`) are encrypted with AES-256-GCM (`api/src/common/utils/secret-crypto.ts`; scrypt-derived per-value key, random salt+IV, format `enc:v1:base64(salt|iv|tag|ciphertext)`) before being written to the `settings` table, using `SETTINGS_ENCRYPTION_KEY` (falls back to `BACKUP_ENCRYPTION_KEY`). `SettingsService.getAllMasked()` (used by `GET /api/settings`) and the audit log never expose the plaintext — secret fields are replaced with a fixed `••••••••` placeholder. Resubmitting that placeholder unchanged (e.g. saving the form without touching the password field) is detected and the stored encrypted value is preserved rather than being overwritten.
 
 ## 15. Backups and maintenance
 

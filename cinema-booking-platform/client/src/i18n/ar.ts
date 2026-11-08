@@ -671,7 +671,6 @@ const ar: Dict = {
   settings: {
     changeReason: 'سبب التغيير (يُسجَّل في سجل التدقيق)',
     currencyNote: 'العملة ثابتة: الليرة السورية (SYP).',
-    smtpNote: 'تُضبط بيانات SMTP فقط عبر متغيرات بيئة الخادم.',
     uploadLogo: 'رفع الشعار',
     groups: {
       cinema: 'السينما',
@@ -681,6 +680,8 @@ const ar: Dict = {
       security: 'الأمان ورموز التحقق',
       notifications: 'الإشعارات',
       backups: 'النسخ الاحتياطي',
+      communications: 'الاتصالات',
+      smsGateway: 'بوابة الرسائل النصية',
     },
     cinema: {
       nameEn: 'اسم السينما (إنجليزي)',
@@ -715,6 +716,39 @@ const ar: Dict = {
     },
     notifications: { reminderHoursBefore: 'التذكير بالعرض (ساعات قبل البدء)' },
     backups: { retentionCount: 'عدد النسخ المحتفظ بها' },
+    communications: {
+      smtpHost: 'خادم SMTP',
+      smtpPort: 'منفذ SMTP',
+      smtpSecure: 'استخدام TLS/SSL',
+      smtpUser: 'اسم مستخدم SMTP',
+      smtpPass: 'كلمة مرور SMTP',
+      smtpFrom: 'عنوان المرسل',
+    },
+    smsGateway: {
+      provider: 'المزوّد',
+      httpUrl: 'رابط البوابة',
+      httpToken: 'رمز البوابة',
+      sender: 'معرّف المرسل',
+      twilioAccountSid: 'Twilio Account SID',
+      twilioAuthToken: 'Twilio Auth Token',
+      twilioFromNumber: 'رقم Twilio المرسل',
+      options: {
+        provider: { MOCK: 'وهمي (بيئة التطوير)', HTTP: 'بوابة HTTP عامة', TWILIO: 'Twilio' },
+      },
+    },
+    status: {
+      connected: 'متصل',
+      failing: 'فشل الاتصال',
+      notConfigured: 'غير مُهيّأ',
+      recheck: 'إعادة الفحص',
+      sendTestEmail: 'إرسال بريد تجريبي',
+      sendTestSms: 'إرسال رسالة نصية تجريبية',
+      testEmailPlaceholder: 'اتركه فارغاً للإرسال إلى بريد حسابك',
+      testPhonePlaceholder: '+963 9xx xxx xxx',
+      testSent: 'تم إرسال الرسالة التجريبية',
+      testMock: 'تم التقاطها في صندوق المحاكاة التطويري (لم تُرسل فعلياً)',
+      testFailed: 'فشل الإرسال التجريبي',
+    },
   },
 
   notifAdmin: {

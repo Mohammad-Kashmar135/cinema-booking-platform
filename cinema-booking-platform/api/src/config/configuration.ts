@@ -19,11 +19,11 @@ export interface AppConfig {
   sms: { provider: 'mock' | 'http'; httpUrl?: string; httpToken?: string; sender?: string };
   storage: { driver: 'local'; localDir: string; publicBaseUrl: string; maxImageMb: number; maxVideoMb: number };
   payments: {
-    mockEnabled: boolean;
-    mockSecret: string;
     shamCash: { apiBaseUrl?: string; merchantId?: string; apiKey?: string; webhookSecret?: string };
   };
   backups: { dir: string; encryptionKey?: string; pgDumpPath: string; pgRestorePath: string; psqlPath: string };
+  /** Used to encrypt SMTP/SMS secrets stored in the settings table (falls back to the backup key). */
+  secrets: { encryptionKey?: string };
   databaseUrl: string;
 }
 
@@ -110,6 +110,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       pgRestorePath: env.PG_RESTORE_PATH ?? 'pg_restore',
       psqlPath: env.PSQL_PATH ?? 'psql',
     },
+    secrets: { encryptionKey: env.SETTINGS_ENCRYPTION_KEY || env.BACKUP_ENCRYPTION_KEY || undefined },
   };
   return cfg;
 }

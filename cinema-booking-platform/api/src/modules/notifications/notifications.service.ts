@@ -276,7 +276,7 @@ export class NotificationsService implements OnModuleInit {
       this.prisma.notificationTemplate.findMany({ orderBy: [{ type: 'asc' }, { channel: 'asc' }] }),
       this.prisma.notificationTypeConfig.findMany({ orderBy: { type: 'asc' } }),
     ]);
-    return { templates, configs, variables: TEMPLATE_VARIABLES, smtpConfigured: this.mail.isConfigured };
+    return { templates, configs, variables: TEMPLATE_VARIABLES, smtpConfigured: await this.mail.isConfigured() };
   }
 
   async updateTemplate(

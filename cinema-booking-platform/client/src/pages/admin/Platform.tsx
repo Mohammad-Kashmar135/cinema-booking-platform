@@ -322,7 +322,13 @@ export function AuditPage() {
 
 type Settings = Record<string, Record<string, unknown>>;
 
-const SETTINGS_SCHEMA: Record<string, { key: string; type: 'text' | 'number' | 'textarea' | 'checkbox' | 'fee' }[]> = {
+interface SettingsField {
+  key: string;
+  type: 'text' | 'number' | 'textarea' | 'checkbox' | 'fee' | 'password' | 'select';
+  options?: string[];
+}
+
+const SETTINGS_SCHEMA: Record<string, SettingsField[]> = {
   cinema: [
     { key: 'nameEn', type: 'text' },
     { key: 'nameAr', type: 'text' },
@@ -359,7 +365,90 @@ const SETTINGS_SCHEMA: Record<string, { key: string; type: 'text' | 'number' | '
   ],
   notifications: [{ key: 'reminderHoursBefore', type: 'number' }],
   backups: [{ key: 'retentionCount', type: 'number' }],
+  communications: [
+    { key: 'smtpHost', type: 'text' },
+    { key: 'smtpPort', type: 'number' },
+    { key: 'smtpSecure', type: 'checkbox' },
+    { key: 'smtpUser', type: 'text' },
+    { key: 'smtpPass', type: 'password' },
+    { key: 'smtpFrom', type: 'text' },
+  ],
+  smsGateway: [
+    { key: 'provider', type: 'select', options: ['MOCK', 'HTTP', 'TWILIO'] },
+    { key: 'httpUrl', type: 'text' },
+    { key: 'httpToken', type: 'password' },
+    { key: 'sender', type: 'text' },
+    { key: 'twilioAccountSid', type: 'text' },
+    { key: 'twilioAuthToken', type: 'password' },
+    { key: 'twilioFromNumber', type: 'text' },
+  ],
 };
+
+const SECRET_MASK = '••••••••';
+
+/** Connection-status pill for Communications / SMS Gateway, backed by a live server check. */
+function ConnectionStatus({ group }: { group: 'communications' | 'smsGateway' }) {
+  const { t } = useTranslation();
+  const statusUrl = group === 'communications' ? '/settings/communications/status' : '/settings/sms-gateway/status';
+  const { data, isLoading, refetch, isFetching } = useQuery({
+    queryKey: ['settings-status', group],
+    queryFn: () => api.get<{ configured: boolean; ok: boolean; error?: string }>(statusUrl),
+  });
+  return (
+    <div className="row" style={{ alignItems: 'center' }}>
+      {isLoading ? (
+        <Spinner />
+      ) : (
+        <span className={`badge ${data?.ok ? 'ok' : data?.configured ? 'danger' : ''}`}>
+          {data?.ok ? '✅ ' + t('settings.status.connected') : data?.configured ? '❌ ' + t('settings.status.failing') : '❌ ' + t('settings.status.notConfigured')}
+        </span>
+      )}
+      {data?.error && <small className="faint">{data.error}</small>}
+      <button type="button" className="btn sm" disabled={isFetching} onClick={() => void refetch()}>
+        {t('settings.status.recheck')}
+      </button>
+    </div>
+  );
+}
+
+/** "Send Test Email" / "Send Test SMS" control used below the Communications / SMS Gateway forms. */
+function TestSendControl({ group }: { group: 'communications' | 'smsGateway' }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [to, setTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const isEmail = group === 'communications';
+  const send = async () => {
+    setBusy(true);
+    try {
+      const url = isEmail ? '/settings/communications/test-email' : '/settings/sms-gateway/test-sms';
+      const body = isEmail ? (to ? { to } : {}) : { to };
+      const r = await api.post<{ delivered: boolean; mock: boolean; error?: string }>(url, body);
+      if (r.delivered) toast.show(r.mock ? t('settings.status.testMock') : t('settings.status.testSent'), 'ok');
+      else toast.show(r.error || t('settings.status.testFailed'), 'error');
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="panel flat row" style={{ alignItems: 'center' }}>
+      <input
+        className={`input ${isEmail ? 'ltr' : ''}`}
+        style={{ flex: 1 }}
+        type={isEmail ? 'email' : 'tel'}
+        placeholder={isEmail ? t('settings.status.testEmailPlaceholder') : t('settings.status.testPhonePlaceholder')}
+        value={to}
+        onChange={(e) => setTo(e.target.value)}
+        aria-label={isEmail ? t('settings.status.sendTestEmail') : t('settings.status.sendTestSms')}
+      />
+      <button type="button" className="btn" disabled={busy || (!isEmail && !to)} onClick={send}>
+        {busy ? t('backups.working') : isEmail ? t('settings.status.sendTestEmail') : t('settings.status.sendTestSms')}
+      </button>
+    </div>
+  );
+}
 
 function SettingsGroupForm({ group, value }: { group: string; value: Record<string, unknown> }) {
   const { t } = useTranslation();
@@ -418,6 +507,24 @@ function SettingsGroupForm({ group, value }: { group: string; value: Record<stri
               </fieldset>
             );
           }
+          if (f.type === 'select')
+            return (
+              <Field key={f.key} label={label}>
+                <select className="input" value={String(draft[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)}>
+                  {(f.options ?? []).map((o) => (
+                    <option key={o} value={o}>
+                      {t(`settings.${group}.options.${f.key}.${o}`, o)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            );
+          if (f.type === 'password')
+            return (
+              <Field key={f.key} label={label}>
+                <input className="input ltr" type="password" autoComplete="new-password" value={String(draft[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} placeholder={SECRET_MASK} />
+              </Field>
+            );
           return (
             <Field key={f.key} label={label} className={f.type === 'textarea' ? 'span-all' : ''}>
               {f.type === 'textarea' ? (
@@ -452,10 +559,13 @@ export function SettingsPage() {
   return (
     <>
       <h1>{t('admin.nav.settings')}</h1>
-      <p className="muted">
-        {t('settings.currencyNote')} {t('settings.smtpNote')}
-      </p>
+      <p className="muted">{t('settings.currencyNote')}</p>
       <Tabs value={group} onChange={setGroup} tabs={groups.map((g) => ({ id: g, label: t(`settings.groups.${g}`) }))} />
+      {(group === 'communications' || group === 'smsGateway') && (
+        <div className="stack" style={{ marginBlockEnd: '1rem' }}>
+          <ConnectionStatus group={group} />
+        </div>
+      )}
       {group === 'cinema' && (
         <div className="row" style={{ marginBlockEnd: '1rem' }}>
           {logo && <img src={mediaUrl(logo)} alt="" style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover' }} />}
@@ -482,6 +592,7 @@ export function SettingsPage() {
         </div>
       )}
       <SettingsGroupForm key={group} group={group} value={data[group]} />
+      {(group === 'communications' || group === 'smsGateway') && <TestSendControl group={group} />}
     </>
   );
 }

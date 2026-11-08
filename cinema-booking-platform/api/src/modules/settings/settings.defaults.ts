@@ -34,7 +34,32 @@ export interface PlatformSettings {
   security: { otpExpiryMinutes: number; otpMaxAttempts: number; otpResendCooldownSeconds: number };
   notifications: { reminderHoursBefore: number };
   backups: { retentionCount: number };
+  /** SMTP for OTP/notification emails. smtpPass is stored AES-256-GCM encrypted. */
+  communications: {
+    smtpHost: string;
+    smtpPort: number;
+    smtpSecure: boolean;
+    smtpUser: string;
+    smtpPass: string;
+    smtpFrom: string;
+  };
+  /** SMS gateway for OTP delivery. httpToken / twilioAuthToken are stored AES-256-GCM encrypted. */
+  smsGateway: {
+    provider: 'MOCK' | 'HTTP' | 'TWILIO';
+    httpUrl: string;
+    httpToken: string;
+    sender: string;
+    twilioAccountSid: string;
+    twilioAuthToken: string;
+    twilioFromNumber: string;
+  };
 }
+
+/** Settings fields whose values are stored AES-256-GCM encrypted, never in plain text. */
+export const SECRET_SETTINGS_FIELDS: Partial<Record<SettingsGroup, string[]>> = {
+  communications: ['smtpPass'],
+  smsGateway: ['httpToken', 'twilioAuthToken'],
+};
 
 export type SettingsGroup = keyof PlatformSettings;
 export const CURRENCY = 'SYP' as const;
@@ -74,4 +99,6 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   security: { otpExpiryMinutes: 10, otpMaxAttempts: 5, otpResendCooldownSeconds: 60 },
   notifications: { reminderHoursBefore: 24 },
   backups: { retentionCount: 10 },
+  communications: { smtpHost: '', smtpPort: 587, smtpSecure: false, smtpUser: '', smtpPass: '', smtpFrom: 'Salamiyah Cinema <no-reply@salamiyah.local>' },
+  smsGateway: { provider: 'MOCK', httpUrl: '', httpToken: '', sender: '', twilioAccountSid: '', twilioAuthToken: '', twilioFromNumber: '' },
 };
