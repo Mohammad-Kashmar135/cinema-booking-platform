@@ -58,7 +58,7 @@ describe('bestAvailableSeats', () => {
   });
 
   it('falls back to the best individual seats when no contiguous block exists', () => {
-    const allButFew = allLabels().filter((l) => !['A1', 'A3', 'C90'].includes(l));
+    const allButFew = allLabels().filter((l) => !['A01', 'A03', 'C90'].includes(l));
     const res = bestAvailableSeats(map(allButFew), 2);
     expect(res).toHaveLength(2);
     expect(res.every((s) => s.state === 'AVAILABLE')).toBe(true);

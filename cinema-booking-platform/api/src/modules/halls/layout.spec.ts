@@ -15,8 +15,8 @@ describe('hall layout', () => {
   it('arranges the Ground Floor as rows A, B and C of 90 seats each', () => {
     const [ground] = expanded;
     expect(ground.sections.map((s) => [s.code, s.seats.length])).toEqual([['A', 90], ['B', 90], ['C', 90]]);
-    expect(labels.slice(0, 2)).toEqual(['A1', 'A2']);
-    for (const l of ['A1', 'A80', 'A90', 'B90', 'C1', 'C90']) expect(labels).toContain(l);
+    expect(labels.slice(0, 2)).toEqual(['A01', 'A02']);
+    for (const l of ['A01', 'A80', 'A90', 'B90', 'C01', 'C90']) expect(labels).toContain(l);
     expect(labels).not.toContain('A91');
     expect(labels).not.toContain('C91');
   });
@@ -36,7 +36,8 @@ describe('hall layout', () => {
   });
 
   it('formats labels by style', () => {
-    expect(seatLabel('B', 7, 'ROW')).toBe('B7');
+    expect(seatLabel('B', 7, 'ROW')).toBe('B07');
+    expect(seatLabel('B', 17, 'ROW')).toBe('B17');
     expect(seatLabel('D2', 7, 'SECTION')).toBe('D2-07');
   });
 

@@ -27,9 +27,9 @@ export function seatGroup(seatNumber: number, groupSize = GROUND_GROUP_SIZE): nu
   return Math.floor((seatNumber - 1) / groupSize) + 1;
 }
 
-/** ROW style → A1…A90; SECTION style → D1-01…D1-17. */
+/** ROW style → A01…A90 (zero-padded to 2 digits, same visual weight as the Balcony); SECTION style → D1-01…D1-17. */
 export function seatLabel(sectionCode: string, n: number, style: LabelStyle): string {
-  return style === 'ROW' ? `${sectionCode}${n}` : `${sectionCode}-${String(n).padStart(2, '0')}`;
+  return style === 'ROW' ? `${sectionCode}${String(n).padStart(2, '0')}` : `${sectionCode}-${String(n).padStart(2, '0')}`;
 }
 
 /**

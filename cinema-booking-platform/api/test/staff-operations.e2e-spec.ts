@@ -91,7 +91,7 @@ describe('Box office, cancellations, refunds, scanner and RBAC (e2e)', () => {
       const res = await ctx.http
         .post('/api/box-office/bookings')
         .set(auth(staff.token))
-        .send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A1, sc.seats['D3-16']], customerName: 'Walk In', customerPhone: '0944123456', paymentMethod: 'CASH' });
+        .send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A01, sc.seats['D3-16']], customerName: 'Walk In', customerPhone: '0944123456', paymentMethod: 'CASH' });
       expect(res.status).toBe(201);
       expect(res.body).toMatchObject({ status: 'CONFIRMED', source: 'BOX_OFFICE', customerName: 'Walk In', customerPhone: '+963944123456', userId: null });
       expect(res.body.createdBy.id).toBe(staff.id);
@@ -102,7 +102,7 @@ describe('Box office, cancellations, refunds, scanner and RBAC (e2e)', () => {
     });
 
     it('requires a customer name and phone', async () => {
-      const res = await ctx.http.post('/api/box-office/bookings').set(auth(staff.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A2], paymentMethod: 'CASH' });
+      const res = await ctx.http.post('/api/box-office/bookings').set(auth(staff.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A02], paymentMethod: 'CASH' });
       expect(res.status).toBe(400);
     });
   });
@@ -147,7 +147,7 @@ describe('Box office, cancellations, refunds, scanner and RBAC (e2e)', () => {
   describe('QR ticket scanning', () => {
     it('admits a ticket once, rejects duplicates and unknown codes, and logs every scan', async () => {
       const c = await createVerifiedCustomer(ctx);
-      const booking = await buySeats(ctx, c.token, sc.showtimeId, [sc.seats.C5, sc.seats.C6]);
+      const booking = await buySeats(ctx, c.token, sc.showtimeId, [sc.seats.C05, sc.seats.C06]);
       const tickets = (await ctx.http.get(`/api/tickets/booking/${booking.id}`).set(auth(c.token))).body;
       const first = await ctx.http.post('/api/scanner/scan').set(auth(staff.token)).send({ payload: tickets[0].qrPayload, deviceId: 'gate-phone-1' });
       expect(first.body.result).toBe('VALID');
@@ -208,7 +208,7 @@ describe('Box office, cancellations, refunds, scanner and RBAC (e2e)', () => {
     it('rejects tickets outside the admission window', async () => {
       const later = await createScenario(ctx, sa, { startsInHours: 48 });
       const c = await createVerifiedCustomer(ctx);
-      const booking = await buySeats(ctx, c.token, later.showtimeId, [later.seats.A1]);
+      const booking = await buySeats(ctx, c.token, later.showtimeId, [later.seats.A01]);
       const [t] = (await ctx.http.get(`/api/tickets/booking/${booking.id}`).set(auth(c.token))).body;
       const res = await ctx.http.post('/api/scanner/scan').set(auth(staff.token)).send({ payload: t.qrPayload, deviceId: 'gate-phone-1' });
       expect(res.body.result).toBe('NOT_TODAY');
@@ -229,11 +229,11 @@ describe('Box office, cancellations, refunds, scanner and RBAC (e2e)', () => {
     it('cancels every booking with wallet credit for customers and refunds for walk-ins', async () => {
       const other = await createScenario(ctx, sa, { startsInHours: 30 });
       const c = await createVerifiedCustomer(ctx);
-      const online = await buySeats(ctx, c.token, other.showtimeId, [other.seats.A1]);
+      const online = await buySeats(ctx, c.token, other.showtimeId, [other.seats.A01]);
       const walkIn = await ctx.http
         .post('/api/box-office/bookings')
         .set(auth(staff.token))
-        .send({ showtimeId: other.showtimeId, seatIds: [other.seats.A2], customerName: 'Walk', customerPhone: '+963933000000', paymentMethod: 'CASH' });
+        .send({ showtimeId: other.showtimeId, seatIds: [other.seats.A02], customerName: 'Walk', customerPhone: '+963933000000', paymentMethod: 'CASH' });
       const res = await ctx.http.post(`/api/showtimes/${other.showtimeId}/cancel`).set(auth(sa)).send({ reason: 'Projector failure', resolution: 'WALLET_CREDIT' });
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ cancelledBookings: 2, walletCredited: online.total, refunded: walkIn.body.total });

@@ -45,7 +45,7 @@ describe('Audit logs, settings, maintenance, notifications, reports and backups 
   it('applies the service fee as a percentage when configured', async () => {
     await ctx.http.patch('/api/settings/fees').set(auth(sa)).send({ value: { serviceFee: { enabled: true, type: 'PERCENTAGE', value: 10 }, tax: { enabled: true, type: 'PERCENTAGE', value: 5 } } });
     const sc = await createScenario(ctx, sa, { startsInHours: 50 });
-    const q = await ctx.http.post('/api/bookings/quote').send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A1, sc.seats.A2] });
+    const q = await ctx.http.post('/api/bookings/quote').send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A01, sc.seats.A02] });
     expect(q.body).toMatchObject({ subtotal: 100_000, serviceFee: 10_000, tax: 5_500, total: 115_500 });
     await ctx.http.patch('/api/settings/fees').set(auth(sa)).send({ value: { serviceFee: { enabled: true, type: 'FIXED', value: 2000 }, tax: { enabled: false, type: 'PERCENTAGE', value: 0 } } });
   });

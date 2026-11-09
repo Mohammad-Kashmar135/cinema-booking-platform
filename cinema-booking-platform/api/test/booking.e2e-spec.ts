@@ -43,9 +43,9 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
   });
 
   it('requires authentication and a verified contact before booking', async () => {
-    expect((await ctx.http.post('/api/bookings').send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A1] })).status).toBe(401);
+    expect((await ctx.http.post('/api/bookings').send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A01] })).status).toBe(401);
     const reg = await ctx.http.post('/api/auth/register').send({ name: 'Unverified', email: `unv-${Date.now()}@test.local`, password: 'Secret123' });
-    const res = await ctx.http.post('/api/bookings').set(auth(reg.body.accessToken)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A1] });
+    const res = await ctx.http.post('/api/bookings').set(auth(reg.body.accessToken)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A01] });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('CONTACT_NOT_VERIFIED');
   });
@@ -85,7 +85,7 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
 
   it('releases expired holds automatically', async () => {
     const c = await createVerifiedCustomer(ctx);
-    const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A5] });
+    const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A05] });
     await ctx.prisma.booking.update({ where: { id: hold.body.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
     const bookings = ctx.app.get((await import('../src/modules/bookings/bookings.service')).BookingsService);
     await bookings.expireDueHolds();
@@ -93,7 +93,7 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     const late = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'SHAM_CASH' });
     expect(late.body.code).toBe('HOLD_EXPIRED');
     const other = await createVerifiedCustomer(ctx);
-    expect((await ctx.http.post('/api/bookings').set(auth(other.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A5] })).status).toBe(201);
+    expect((await ctx.http.post('/api/bookings').set(auth(other.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A05] })).status).toBe(201);
   });
 
   it('enforces the maximum seats per booking', async () => {
@@ -251,17 +251,17 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     const promo = await ctx.http.post('/api/promo-codes').set(auth(sa)).send({ code: `BIG${now}`.slice(0, 20), type: 'PERCENTAGE', value: 20, startsAt: new Date(now - 60_000).toISOString(), endsAt: new Date(now + 86_400_000).toISOString(), maxTotalUses: 5, maxUsesPerUser: 1 });
     expect(promo.status).toBe(201);
     const c = await createVerifiedCustomer(ctx);
-    const quote = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C1, sc.seats.C2], promoCode: promo.body.code });
+    const quote = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C01, sc.seats.C02], promoCode: promo.body.code });
     expect(quote.body.subtotal).toBe(100_000);
     expect(quote.body.appliedDiscount).toMatchObject({ kind: 'PROMO_CODE', amount: 20_000 });
     expect(quote.body.discountAmount).toBe(20_000);
-    const noPromo = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C1, sc.seats.C2] });
+    const noPromo = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C01, sc.seats.C02] });
     expect(noPromo.body.appliedDiscount).toMatchObject({ kind: 'DISCOUNT', amount: 5_000 });
 
-    await buySeatsWithPromo(c.token, [sc.seats.C1], promo.body.code);
-    const second = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C3], promoCode: promo.body.code });
+    await buySeatsWithPromo(c.token, [sc.seats.C01], promo.body.code);
+    const second = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C03], promoCode: promo.body.code });
     expect(second.body.code).toBe('PROMO_USER_LIMIT');
-    const invalid = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C3], promoCode: 'NOPE123' });
+    const invalid = await ctx.http.post('/api/bookings/quote').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.C03], promoCode: 'NOPE123' });
     expect(invalid.body.code).toBe('PROMO_INVALID');
   });
 
@@ -288,7 +288,7 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
 
   it('creates in-app notifications after confirmation', async () => {
     const c = await createVerifiedCustomer(ctx);
-    await buySeats(ctx, c.token, sc.showtimeId, [sc.seats.B1]);
+    await buySeats(ctx, c.token, sc.showtimeId, [sc.seats.B01]);
     let types: string[] = [];
     for (let i = 0; i < 30 && !types.includes('TICKET_ISSUED'); i++) {
       await new Promise((r) => setTimeout(r, 200));
