@@ -1,10 +1,10 @@
 # External Integrations
 
-The platform runs end-to-end in development without any third-party account: payments go through the mock gateway, and email/SMS go to a mock outbox written to the API log. This page lists exactly what each external provider needs before production.
+The platform runs end-to-end in development without any third-party account: online Sham Cash payments go through a built-in simulation, and email/SMS go to a mock outbox written to the API log. This page lists exactly what each external provider needs before production.
 
 | Integration | Required for | Works without it? |
 |---|---|---|
-| Sham Cash merchant API | Online Sham Cash payments | Yes — box-office Sham Cash recording, wallet and (in dev) the mock gateway still work |
+| Sham Cash merchant API | Real online Sham Cash payments | Yes, by default — `SHAM_CASH_MOCK=true` (the default) simulates the gateway so checkout, box-office recording and tickets all work |
 | SMTP server | Email OTP, booking/ticket emails, reminders, staff alerts | Development only (mock outbox) |
 | SMS gateway | Phone OTP (verification, passwordless login, reset) | Development only (mock outbox) |
 | Google OAuth client | "Sign in with Google" | Yes — the button is hidden when not configured |
@@ -13,13 +13,14 @@ The platform runs end-to-end in development without any third-party account: pay
 
 ## Sham Cash (online payments)
 
-**Status: adapter ready, awaiting merchant credentials and the official API documentation.**
+**Status: simulated by default, adapter ready for real merchant credentials once the official API documentation is available.**
 
 Implemented (`api/src/modules/payments/gateway/sham-cash.gateway.ts`):
 
-- `ShamCashGateway` implements the same `PaymentGateway` contract as the mock provider (`createIntent`, `verify`, `refund`), so bookings, refunds and showtime cancellations need no changes.
-- It reports itself **disabled** until `SHAM_CASH_API_BASE_URL`, `SHAM_CASH_MERCHANT_ID` and `SHAM_CASH_API_KEY` are set; the checkout then shows Sham Cash as "available at the box office".
-- Webhook endpoint `POST /api/payments/webhooks/sham-cash` verifies an HMAC signature (`x-signature` header, `SHAM_CASH_WEBHOOK_SECRET`) over the raw body, and then **re-verifies** the payment with the provider before issuing tickets — a webhook alone never confirms a booking.
+- `ShamCashGateway` implements the `PaymentGateway` contract (`createIntent`, `verify`, `refund`) used by bookings, refunds and showtime cancellations — nothing above it needs to change between simulated and real mode.
+- It is **enabled** either when real credentials (`SHAM_CASH_API_BASE_URL`, `SHAM_CASH_MERCHANT_ID`, `SHAM_CASH_API_KEY`) are set, or when the built-in simulation is on (`SHAM_CASH_MOCK`, default `true`). Real credentials always take priority over the simulation. Set `SHAM_CASH_MOCK=false` (with no real credentials) to make online Sham Cash report itself disabled, the same way it did before this flag existed — the checkout then shows Sham Cash as "available at the box office".
+- In simulated mode, `createIntent` skips the external redirect and sends the customer straight to the existing `/checkout/return/:paymentId` return page, and `verify` reports `SUCCEEDED` immediately using the amount/currency it stashed on the payment at intent time; `refund` is logged and reported as succeeded without a real call.
+- Webhook endpoint `POST /api/payments/webhooks/sham-cash` (real mode only) verifies an HMAC signature (`x-signature` header, `SHAM_CASH_WEBHOOK_SECRET`) over the raw body, and then **re-verifies** the payment with the provider before issuing tickets — a webhook alone never confirms a booking.
 - Refunds call the provider and are capped by the same cumulative-refund rule as every other method.
 
 To go live:

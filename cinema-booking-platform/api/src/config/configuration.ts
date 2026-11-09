@@ -19,7 +19,7 @@ export interface AppConfig {
   sms: { provider: 'mock' | 'http'; httpUrl?: string; httpToken?: string; sender?: string };
   storage: { driver: 'local'; localDir: string; publicBaseUrl: string; maxImageMb: number; maxVideoMb: number };
   payments: {
-    shamCash: { apiBaseUrl?: string; merchantId?: string; apiKey?: string; webhookSecret?: string };
+    shamCash: { apiBaseUrl?: string; merchantId?: string; apiKey?: string; webhookSecret?: string; mock: boolean };
   };
   backups: { dir: string; encryptionKey?: string; pgDumpPath: string; pgRestorePath: string; psqlPath: string };
   /** Used to encrypt SMTP/SMS secrets stored in the settings table (falls back to the backup key). */
@@ -101,6 +101,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         merchantId: env.SHAM_CASH_MERCHANT_ID || undefined,
         apiKey: env.SHAM_CASH_API_KEY || undefined,
         webhookSecret: env.SHAM_CASH_WEBHOOK_SECRET || undefined,
+        // No official Sham Cash merchant API is available yet, so a built-in simulation stands
+        // in for it by default — it lets checkout, box-office sales and tickets be exercised
+        // end to end. Once real SHAM_CASH_* credentials are set above, the gateway automatically
+        // switches to the real HTTP integration; set SHAM_CASH_MOCK=false to disable the
+        // simulation without configuring real credentials (online Sham Cash then reports as
+        // unavailable, same as before this flag existed).
+        mock: env.SHAM_CASH_MOCK !== 'false',
       },
     },
     backups: {

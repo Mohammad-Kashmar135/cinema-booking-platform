@@ -5,11 +5,18 @@ import { hmacSha256, safeEqual } from '../../../common/utils/crypto';
 import { CreateIntentInput, PaymentGateway, PaymentIntent, RefundResult, VerificationResult } from './payment-gateway';
 
 /**
- * Sham Cash adapter — READY FOR INTEGRATION.
+ * Sham Cash adapter — READY FOR INTEGRATION, with a built-in simulation as the default.
  *
- * The official Sham Cash merchant API documentation and credentials are not available yet,
- * so the HTTP contract below is a clearly isolated placeholder. To go live:
- *   1. Set SHAM_CASH_API_BASE_URL, SHAM_CASH_MERCHANT_ID, SHAM_CASH_API_KEY, SHAM_CASH_WEBHOOK_SECRET.
+ * The official Sham Cash merchant API documentation and credentials are not available yet, so
+ * until real SHAM_CASH_* credentials are set, this gateway runs a self-contained simulation:
+ * `createIntent` sends the customer straight to the existing `/checkout/return/:paymentId` page
+ * (no external redirect) and `verify` reports it SUCCEEDED immediately, using the amount/currency
+ * it stashed in the payment's `providerPayload` at intent time. This lets checkout, box-office
+ * sales, tickets and the whole booking flow be exercised end to end without a real gateway.
+ *
+ * To go live:
+ *   1. Set SHAM_CASH_API_BASE_URL, SHAM_CASH_MERCHANT_ID, SHAM_CASH_API_KEY, SHAM_CASH_WEBHOOK_SECRET
+ *      (this switches `real` on and the simulation off automatically, regardless of SHAM_CASH_MOCK).
  *   2. Adjust the request/response mappings in `createIntent`, `verify`, `refund` and
  *      `verifyWebhookSignature` to the official documentation.
  * Nothing else in the platform needs to change: bookings only use the PaymentGateway contract.
@@ -18,12 +25,22 @@ import { CreateIntentInput, PaymentGateway, PaymentIntent, RefundResult, Verific
 export class ShamCashGateway implements PaymentGateway {
   readonly code = 'SHAM_CASH' as const;
   private readonly logger = new Logger(ShamCashGateway.name);
+  private readonly mockPrefix = 'mock_';
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
-  get enabled(): boolean {
+  /** True once real merchant credentials are configured — the simulation steps aside. */
+  private get real(): boolean {
     const s = this.config.payments.shamCash;
     return Boolean(s.apiBaseUrl && s.merchantId && s.apiKey);
+  }
+
+  private get mocking(): boolean {
+    return !this.real && this.config.payments.shamCash.mock;
+  }
+
+  get enabled(): boolean {
+    return this.real || this.config.payments.shamCash.mock;
   }
 
   private assertEnabled() {
@@ -53,6 +70,13 @@ export class ShamCashGateway implements PaymentGateway {
 
   async createIntent(input: CreateIntentInput): Promise<PaymentIntent> {
     this.assertEnabled();
+    if (this.mocking) {
+      return {
+        providerRef: `${this.mockPrefix}${input.paymentId}`,
+        checkoutUrl: `${this.config.appUrl}/checkout/return/${input.paymentId}`,
+        payload: { mock: true, amount: input.amount, currency: input.currency },
+      };
+    }
     // PLACEHOLDER mapping — align with the official API.
     const r = await this.call<{ id: string; checkout_url: string }>('POST', '/payments', {
       merchant_id: this.config.payments.shamCash.merchantId,
@@ -66,8 +90,11 @@ export class ShamCashGateway implements PaymentGateway {
     return { providerRef: r.id, checkoutUrl: r.checkout_url };
   }
 
-  async verify(providerRef: string): Promise<VerificationResult> {
+  async verify(providerRef: string, storedPayload: Record<string, unknown> | null): Promise<VerificationResult> {
     this.assertEnabled();
+    if (providerRef.startsWith(this.mockPrefix) || storedPayload?.mock) {
+      return { status: 'SUCCEEDED', amount: Number(storedPayload?.amount ?? 0), currency: String(storedPayload?.currency ?? 'SYP'), raw: { mock: true } };
+    }
     // PLACEHOLDER mapping — align with the official API.
     const r = await this.call<{ status: string; amount: number; currency: string; failure_reason?: string }>('GET', `/payments/${encodeURIComponent(providerRef)}`);
     const status = r.status === 'paid' || r.status === 'succeeded' ? 'SUCCEEDED' : r.status === 'failed' || r.status === 'cancelled' ? 'FAILED' : 'PENDING';
@@ -76,6 +103,10 @@ export class ShamCashGateway implements PaymentGateway {
 
   async refund(providerRef: string, amount: number, reason: string): Promise<RefundResult> {
     this.assertEnabled();
+    if (providerRef.startsWith(this.mockPrefix)) {
+      this.logger.log({ msg: 'mock sham cash refund', providerRef, amount, reason });
+      return { ok: true, providerRef };
+    }
     try {
       const r = await this.call<{ id: string }>('POST', `/payments/${encodeURIComponent(providerRef)}/refunds`, { amount, reason });
       return { ok: true, providerRef: r.id };
