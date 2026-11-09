@@ -7,7 +7,7 @@ import { usePublicSettings } from '../app/settings';
 import { useErrorText, useToast } from '../app/toast';
 import { SeatMap } from '../components/SeatMap';
 import { Countdown, ErrorBox, Field, Poster, Spinner } from '../components/ui';
-import { api, ApiError } from '../lib/api';
+import { api } from '../lib/api';
 import { fullDate, localized, money, movieTitle, time } from '../lib/format';
 import type { Booking, MapSeat, Quote, SeatMap as SeatMapData, Showtime } from '../lib/types';
 
@@ -69,8 +69,6 @@ export function ShowtimePage() {
       return new Set();
     }
   });
-  const [promo, setPromo] = useState('');
-  const [appliedPromo, setAppliedPromo] = useState<string | undefined>();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<unknown>(null);
   const [bestCount, setBestCount] = useState(2);
@@ -100,15 +98,14 @@ export function ShowtimePage() {
     }
     const ctl = setTimeout(async () => {
       try {
-        setQuote(await api.post<Quote>('/bookings/quote', { showtimeId: id, seatIds: [...selected], promoCode: appliedPromo }));
+        setQuote(await api.post<Quote>('/bookings/quote', { showtimeId: id, seatIds: [...selected] }));
         setQuoteError(null);
       } catch (e) {
         setQuoteError(e);
-        if (e instanceof ApiError && e.code.startsWith('PROMO_')) setAppliedPromo(undefined);
       }
     }, 250);
     return () => clearTimeout(ctl);
-  }, [selected, appliedPromo, id]);
+  }, [selected, id]);
 
   const seatIndex = useMemo(() => {
     const m = new Map<string, MapSeat>();
@@ -152,7 +149,7 @@ export function ShowtimePage() {
     }
     setBusy(true);
     try {
-      const booking = await api.post<Booking>('/bookings', { showtimeId: id, seatIds: [...selected], promoCode: appliedPromo });
+      const booking = await api.post<Booking>('/bookings', { showtimeId: id, seatIds: [...selected] });
       sessionStorage.removeItem(selectionKey(id));
       navigate(`/checkout/${booking.id}`);
     } catch (e) {
@@ -208,18 +205,6 @@ export function ShowtimePage() {
               </button>
             )}
           </div>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setAppliedPromo(promo.trim().toUpperCase() || undefined);
-            }}
-          >
-            <input className="input" style={{ flex: 1 }} value={promo} onChange={(e) => setPromo(e.target.value)} placeholder={t('checkout.promoPlaceholder')} aria-label={t('checkout.promo')} />
-            <button className="btn">{t('checkout.apply')}</button>
-          </form>
-          {appliedPromo && !quoteError && quote?.appliedDiscount?.kind === 'PROMO_CODE' && <div className="alert ok">{t('checkout.promoApplied', { code: appliedPromo })}</div>}
-          {appliedPromo && quote && quote.appliedDiscount?.kind === 'DISCOUNT' && <div className="alert warn">{t('checkout.betterDiscount')}</div>}
           {quoteError ? <div className="alert danger">{errorText(quoteError)}</div> : null}
           {quote && <PriceLines q={quote} />}
           <button className="btn primary lg block" disabled={!selected.size || busy || unavailable} onClick={proceed}>

@@ -5,7 +5,6 @@ import type { MapLevel, MapSeat, SeatMap as SeatMapData } from '../lib/types';
 
 /** Ground Floor rows are drawn as groups of 9 seats with an aisle after each group (10 groups × 9 = 90). */
 const GROUND_GROUP_SIZE = 9;
-const AISLE_PX = 18;
 
 function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -40,10 +39,12 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
   useEffect(() => {
     const el = scroller.current;
     if (!el || !level) return;
-    const widest = Math.max(...level.sections.map((s) => s.seats.length));
-    const aisles = level.code === 'GROUND' ? Math.ceil(widest / GROUND_GROUP_SIZE) - 1 : 0;
+    // Ground Floor rows are now drawn 9 seats at a time (stacked, like the Balcony), so sizing
+    // only ever has to fit a single group of 9 — not the section's full 90 seats — and there is
+    // no side-by-side aisle to account for any more.
+    const widest = level.code === 'GROUND' ? GROUND_GROUP_SIZE : Math.max(...level.sections.map((s) => s.seats.length));
     const fit = () => {
-      const width = el.clientWidth - 110 - aisles * AISLE_PX; // two row labels (2.6rem each) + flex gaps + aisles
+      const width = el.clientWidth - 110; // two row labels (2.6rem each) + flex gaps
       // On small screens seats never shrink below a comfortably tappable size; the row scrolls
       // horizontally instead (the container below has overflow-x: auto).
       const small = window.innerWidth <= 480;
@@ -148,12 +149,14 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
 
       <div ref={scroller} className={`seat-scroller ${level.code === 'BALCONY' ? 'balcony-rail' : ''}`}>
         <div className="seat-rows" style={{ ['--seat-size' as string]: `${size}px` }}>
-          {level.sections.map((section, i) => (
-            <div key={section.id} className={`seat-row ${i > 0 ? 'aisle-before' : ''}`}>
-              <span className="row-label">{section.code}</span>
-              <div className={`seats ${grouped ? 'grouped' : ''}`} role="group" aria-label={localized(section, 'name')}>
-                {(grouped ? chunk(section.seats, GROUND_GROUP_SIZE) : [section.seats]).map((group, gi) => {
-                  const buttons = group.map((seat) => {
+          {level.sections.flatMap((section, i) =>
+            // Ground Floor: each section's 90 seats are drawn as 10 stacked rows of 9, exactly
+            // like the Balcony's own D1/D2/D3 rows — never one 90-wide row needing to scroll.
+            (grouped ? chunk(section.seats, GROUND_GROUP_SIZE) : [section.seats]).map((group, gi) => (
+              <div key={`${section.id}-${gi}`} className={`seat-row ${i > 0 && gi === 0 ? 'aisle-before' : ''}`}>
+                <span className="row-label">{section.code}</span>
+                <div className="seats" role="group" aria-label={grouped ? `${section.code} · ${t('seats.group', { n: gi + 1 })}` : localized(section, 'name')}>
+                  {group.map((seat) => {
                     const mine = ownHeld?.has(seat.id);
                     const isSelected = selected.has(seat.id);
                     const state = isSelected ? 'selected' : mine ? 'selected' : seat.state.toLowerCase();
@@ -172,19 +175,12 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
                         {seat.number}
                       </button>
                     );
-                  });
-                  return grouped ? (
-                    <div key={gi} className="seat-group" role="group" aria-label={t('seats.group', { n: gi + 1 })}>
-                      {buttons}
-                    </div>
-                  ) : (
-                    buttons
-                  );
-                })}
+                  })}
+                </div>
+                <span className="row-label">{section.code}</span>
               </div>
-              <span className="row-label">{section.code}</span>
-            </div>
-          ))}
+            )),
+          )}
         </div>
       </div>
 
