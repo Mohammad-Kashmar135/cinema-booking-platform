@@ -88,7 +88,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   },
   booking: {
     holdMinutes: 10,
-    inCinemaHoldMinutes: 30,
+    inCinemaHoldMinutes: 5,
     maxSeatsPerBooking: 10,
     bookingCutoffMinutes: 15,
     defaultCleaningBufferMinutes: 20,

@@ -66,38 +66,38 @@
   color-scheme: dark;
 }
 
-/* Light theme — warm cream with gold accents and dark-red headings */
+/* Light theme — soft ivory with a single muted burgundy accent, calm and easy on the eye */
 [data-theme='light'] {
-  --velvet: #fdf6ec;
-  --hall: #f5e6d0;
-  --hall-2: #ecd9bc;
-  --rail: #d9c3a0;
-  --curtain: #8b1a2a;
-  --curtain-deep: #6b1520;
-  --marquee: #a67c2e;
-  --screen: #2c1810;
-  --heading: #6b1520;
-  --muted: #4a2c1a;
-  --faint: #7a5a45;
-  --ok: #1f7a4d;
-  --warn: #a67c2e;
-  --danger: #b3261e;
+  --velvet: #faf7f2;
+  --hall: #ffffff;
+  --hall-2: #f3ece1;
+  --rail: #e3d5c3;
+  --curtain: #9c2b3a;
+  --curtain-deep: #7a1f2b;
+  --marquee: #c08a2e;
+  --screen: #2b2320;
+  --heading: #7a1f2b;
+  --muted: #5c4f47;
+  --faint: #8a7b70;
+  --ok: #2f8f5b;
+  --warn: #b8862e;
+  --danger: #c0392b;
   --on-accent: #ffffff;
-  --ink-danger: #6b1520;
+  --ink-danger: #7a1f2b;
   --ink-warn: #5c4210;
   --ink-ok: #14532d;
-  --overlay: rgba(44, 24, 16, 0.55);
-  --scrim: rgba(44, 24, 16, 0.75);
-  --glow: rgba(200, 151, 58, 0.18);
-  --glow-strong: rgba(200, 151, 58, 0.6);
-  --seat-base: #b89a7c;
-  --seat-held: #c8973a;
-  --seat-premium: #a9788f;
-  --paper: #fffaf1;
-  --canvas-bg: #fdf6ec;
-  --canvas-accent: #8b1a2a;
-  --canvas-glow: #c8973a;
-  --shadow: 0 18px 40px -18px rgba(107, 21, 32, 0.35);
+  --overlay: rgba(43, 35, 32, 0.5);
+  --scrim: rgba(43, 35, 32, 0.7);
+  --glow: rgba(192, 138, 46, 0.15);
+  --glow-strong: rgba(192, 138, 46, 0.5);
+  --seat-base: #c9b49c;
+  --seat-held: #d4a857;
+  --seat-premium: #b98fa0;
+  --paper: #fffdf9;
+  --canvas-bg: #faf7f2;
+  --canvas-accent: #9c2b3a;
+  --canvas-glow: #c08a2e;
+  --shadow: 0 18px 40px -18px rgba(43, 35, 32, 0.25);
   color-scheme: light;
 }
 

@@ -165,7 +165,7 @@ export default function BoxOfficePage() {
         <div className="alert ok row between" style={{ marginBlockEnd: '1rem' }}>
           <span>
             {done.status === 'PENDING_PAYMENT'
-              ? t('boxOffice.reserved', { number: done.bookingNumber, minutes: settings?.booking.inCinemaHoldMinutes ?? 30, seats: done.seats.map((s) => s.seatLabel).join(', ') })
+              ? t('boxOffice.reserved', { number: done.bookingNumber, minutes: settings?.booking.inCinemaHoldMinutes ?? 5, seats: done.seats.map((s) => s.seatLabel).join(', ') })
               : t('boxOffice.sold', { number: done.bookingNumber, seats: done.seats.map((s) => s.seatLabel).join(', ') })}
           </span>
           <span className="row">
