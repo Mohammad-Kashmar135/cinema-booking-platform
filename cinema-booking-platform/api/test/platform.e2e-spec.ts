@@ -72,7 +72,7 @@ describe('Audit logs, settings, maintenance, notifications, reports and backups 
     const upd = await ctx.http.put('/api/notifications/admin/templates/NEW_MOVIE/EMAIL').set(auth(sa)).send({ subjectEn: 'Fresh: {{movie}}' });
     expect(upd.status).toBe(200);
     const prev = await ctx.http.post('/api/notifications/admin/templates/NEW_MOVIE/preview').set(auth(sa)).send({ lang: 'en', channel: 'EMAIL' });
-    expect(prev.body.subject).toBe('Fresh: Desert Echoes');
+    expect(prev.body.subject).toBe('Fresh: Dune: Part Two');
     expect(prev.body.html).toContain('<!doctype html>');
     const test = await ctx.http.post('/api/notifications/admin/templates/NEW_MOVIE/test').set(auth(sa)).send({ lang: 'ar', to: 'qa@test.local' });
     expect(test.body.delivered).toBe(true);

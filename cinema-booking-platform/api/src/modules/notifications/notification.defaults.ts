@@ -100,7 +100,7 @@ export const SAMPLE_VARS: Record<string, string> = {
   cinema: 'Salamiyah Cinema',
   link: 'http://localhost:5173/account/tickets',
   bookingNumber: 'CB-7KQ2M9XA',
-  movie: 'Desert Echoes',
+  movie: 'Dune: Part Two',
   showtime: '2026-11-20 19:30',
   previousShowtime: '2026-11-20 17:00',
   hall: 'Hall 1',

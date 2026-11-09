@@ -189,13 +189,18 @@ async function seedSamples(hallId: string, formatId: string) {
   mkdirSync(dir, { recursive: true });
   const base = (process.env.STORAGE_PUBLIC_BASE_URL ?? '/uploads').replace(/\/$/, '');
 
+  // Real, widely-known titles the user asked for: several famous foreign (non-Arabic) films,
+  // one Arabic film, and several famous anime films. Posters are still locally generated
+  // placeholder art (posterSvg below) — no real poster images are fetched or embedded.
   const movies = [
-    { title: 'Desert Echoes', titleAr: 'أصداء الصحراء', genres: ['drama', 'history'], dur: 128, rating: 'PG-13', lang: 'Arabic', status: 'AVAILABLE', colors: ['#7a2e0e', '#e0a458'], desc: 'A caravan guide returns to the ancient city of his childhood to uncover a family secret buried beneath the sands.', descAr: 'يعود دليل قوافل إلى المدينة القديمة التي نشأ فيها ليكشف سراً عائلياً مدفوناً تحت الرمال.' },
-    { title: 'Neon Harbor', titleAr: 'ميناء النيون', genres: ['action', 'thriller'], dur: 116, rating: 'PG-13', lang: 'English', status: 'AVAILABLE', colors: ['#120b3d', '#e50914'], desc: 'A retired smuggler is pulled into one last job when the harbor’s new syndicate threatens her neighborhood.', descAr: 'تُجبر مهرّبة متقاعدة على مهمة أخيرة حين تهدد عصابة جديدة حيّها في الميناء.' },
-    { title: 'Orbit of Us', titleAr: 'مدارنا', genres: ['sci-fi', 'drama'], dur: 141, rating: 'PG', lang: 'English', status: 'AVAILABLE', colors: ['#03132b', '#2d7dd2'], desc: 'Two engineers on a failing orbital station must choose between rescue and the discovery of a lifetime.', descAr: 'على محطة مدارية متعطلة، يجب على مهندسَين الاختيار بين النجاة واكتشاف العمر.' },
-    { title: 'Jasmine Street', titleAr: 'شارع الياسمين', genres: ['comedy', 'family'], dur: 98, rating: 'G', lang: 'Arabic', status: 'AVAILABLE', colors: ['#1d4d3a', '#f4d35e'], desc: 'Neighbours on a Damascus street compete in a chaotic cooking contest that brings the whole quarter together.', descAr: 'يتنافس جيران في أحد شوارع دمشق في مسابقة طبخ فوضوية تجمع الحي بأكمله.' },
-    { title: 'The Paper Lantern', titleAr: 'الفانوس الورقي', genres: ['animation', 'family'], dur: 92, rating: 'G', lang: 'Arabic', status: 'COMING_SOON', colors: ['#3a0d4f', '#ff8c42'], desc: 'A curious girl follows a magical lantern through the alleys of an old city on the night before Eid.', descAr: 'تتبع فتاة فضولية فانوساً سحرياً عبر أزقة مدينة قديمة في ليلة العيد.' },
-    { title: 'Iron Tide', titleAr: 'المد الحديدي', genres: ['action', 'sci-fi'], dur: 133, rating: 'PG-13', lang: 'English', status: 'COMING_SOON', colors: ['#1b1b1b', '#9aa5b1'], desc: 'When the sea walls fail, a coastal city’s last mech pilot must hold the line.', descAr: 'حين تنهار الأسوار البحرية، على آخر قائد آلي في المدينة الساحلية الصمود.' },
+    { title: 'Dune: Part Two', titleAr: 'الكثيب: الجزء الثاني', genres: ['sci-fi', 'action'], dur: 166, rating: 'PG-13', lang: 'English', status: 'AVAILABLE', colors: ['#3a2a14', '#d9a441'], desc: 'Paul Atreides unites with the Fremen of Arrakis to seek revenge against the conspirators who destroyed his family.', descAr: 'يتحالف بول أتريدس مع فريمن أراكيس سعياً للانتقام من المتآمرين الذين دمّروا عائلته.' },
+    { title: 'The Dark Knight', titleAr: 'فارس الظلام', genres: ['action', 'thriller'], dur: 152, rating: 'PG-13', lang: 'English', status: 'AVAILABLE', colors: ['#0a0a0f', '#2b6cb0'], desc: 'Batman faces his greatest psychological and physical test as the Joker plunges Gotham City into anarchy.', descAr: 'يواجه باتمان أصعب اختبار نفسي وجسدي حين يزج الجوكر مدينة غوثام في الفوضى.' },
+    { title: 'The Crossing', titleAr: 'الممر', genres: ['drama', 'history'], dur: 131, rating: 'PG-13', lang: 'Arabic', status: 'AVAILABLE', colors: ['#2e3b1f', '#c9a24b'], desc: 'An Egyptian special-forces unit undertakes a daring mission deep into Sinai during the 1973 War.', descAr: 'تنفّذ وحدة من القوات الخاصة المصرية مهمة جريئة في عمق سيناء خلال حرب 1973.' },
+    { title: 'Spirited Away', titleAr: 'المخطوفة', genres: ['animation', 'family'], dur: 125, rating: 'PG', lang: 'Japanese', status: 'AVAILABLE', colors: ['#1a3a3a', '#e8c872'], desc: 'A young girl wanders into a world ruled by spirits and must work in a bathhouse to free her parents from a curse.', descAr: 'تتوه فتاة صغيرة في عالم تحكمه الأرواح، فتضطر للعمل في حمّام سحري لتحرير والديها من لعنة.' },
+    { title: 'Oppenheimer', titleAr: 'أوبنهايمر', genres: ['drama', 'history'], dur: 180, rating: 'PG-13', lang: 'English', status: 'COMING_SOON', colors: ['#1b1b1b', '#e0a458'], desc: 'The story of J. Robert Oppenheimer and his role in the development of the atomic bomb.', descAr: 'قصة جي. روبرت أوبنهايمر ودوره في تطوير القنبلة الذرية.' },
+    { title: 'Your Name', titleAr: 'اسمك', genres: ['animation', 'drama'], dur: 106, rating: 'PG', lang: 'Japanese', status: 'COMING_SOON', colors: ['#0f1c4d', '#f2a65a'], desc: 'Two teenagers find themselves mysteriously swapping bodies, forging a bond across time and distance.', descAr: 'يكتشف مراهقان تبادل أجسادهما بشكل غامض، فتنشأ بينهما رابطة تتجاوز الزمن والمسافة.' },
+    { title: 'Demon Slayer: Mugen Train', titleAr: 'قاتل الشياطين: قطار موجين', genres: ['animation', 'action'], dur: 117, rating: 'PG-13', lang: 'Japanese', status: 'COMING_SOON', colors: ['#3a0d10', '#4dd0e1'], desc: 'Tanjiro and his companions join the Flame Hashira aboard a train hunting a demon that has been devouring its passengers.', descAr: 'ينضم تانجيرو ورفاقه إلى حامل لقب هاشيرا اللهب على متن قطار يطارد شيطاناً يلتهم ركابه.' },
+    { title: 'Inception', titleAr: 'البداية', genres: ['sci-fi', 'action'], dur: 148, rating: 'PG-13', lang: 'English', status: 'COMING_SOON', colors: ['#0d1b2a', '#778da9'], desc: 'A thief who steals secrets through dream-sharing technology is given a chance to have his criminal history erased.', descAr: 'يُمنح لصّ يسرق الأسرار عبر تقنية مشاركة الأحلام فرصة لمحو سجله الإجرامي.' },
   ] as const;
 
   const today = cinemaDay(new Date());
@@ -212,7 +217,7 @@ async function seedSamples(hallId: string, formatId: string) {
         description: m.desc,
         descriptionAr: m.descAr,
         durationMinutes: m.dur,
-        director: ['Rami Haddad', 'Lena Kovac', 'Omar Saleh', 'Maya Nasser', 'Yusuf Daher', 'Ava Brooks'][i],
+        director: ['Denis Villeneuve', 'Christopher Nolan', 'Sherif Arafa', 'Hayao Miyazaki', 'Christopher Nolan', 'Makoto Shinkai', 'Haruo Sotozaki', 'Christopher Nolan'][i],
         cast: ['Actor One', 'Actor Two', 'Actor Three'],
         ageRating: m.rating,
         originalLanguage: m.lang,
@@ -250,8 +255,8 @@ async function seedSamples(hallId: string, formatId: string) {
 
   await prisma.banner.createMany({
     data: [
-      { titleEn: 'Now showing: Orbit of Us', titleAr: 'يُعرض الآن: مدارنا', descriptionEn: 'Book the balcony for the best view of space.', descriptionAr: 'احجز في البلكون لأفضل إطلالة على الفضاء.', imageUrl: `${base}/posters/sample-3.svg`, zone: 'HERO', movieId: available[2].id, sortOrder: 0 },
-      { titleEn: 'Family night: Jasmine Street', titleAr: 'سهرة عائلية: شارع الياسمين', descriptionEn: 'Laugh together this weekend.', descriptionAr: 'اضحكوا معاً في عطلة نهاية الأسبوع.', imageUrl: `${base}/posters/sample-4.svg`, zone: 'HERO', movieId: available[3].id, sortOrder: 1 },
+      { titleEn: 'Now showing: The Crossing', titleAr: 'يُعرض الآن: الممر', descriptionEn: 'An Egyptian wartime epic, now showing.', descriptionAr: 'ملحمة حربية مصرية، تُعرض الآن.', imageUrl: `${base}/posters/sample-3.svg`, zone: 'HERO', movieId: available[2].id, sortOrder: 0 },
+      { titleEn: 'Family night: Spirited Away', titleAr: 'سهرة عائلية: المخطوفة', descriptionEn: 'A Studio Ghibli classic for the whole family.', descriptionAr: 'كلاسيكية من استديو جيبلي لكل العائلة.', imageUrl: `${base}/posters/sample-4.svg`, zone: 'HERO', movieId: available[3].id, sortOrder: 1 },
       { titleEn: 'Use code WELCOME10', titleAr: 'استخدم الرمز WELCOME10', descriptionEn: '10% off your first booking.', descriptionAr: 'خصم 10% على حجزك الأول.', imageUrl: `${base}/posters/sample-2.svg`, zone: 'HOME_MIDDLE', sortOrder: 0 },
     ],
   });
