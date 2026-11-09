@@ -103,14 +103,9 @@ type PaymentRow = Payment & { booking: { id: string; bookingNumber: string; cust
 
 export function PaymentsPage() {
   const { t } = useTranslation();
-  const { can } = useAuth();
-  const qc = useQueryClient();
-  const toast = useToast();
   const [filters, setFilters] = useState({ status: '', method: '', search: '' });
   const [page, setPage] = useState(1);
   const { data, isLoading } = useQuery({ queryKey: ['admin-payments', filters, page], queryFn: () => api.get<Paginated<PaymentRow>>(`/payments${qs({ ...filters, page })}`) });
-  const [refunding, setRefunding] = useState<PaymentRow | null>(null);
-  const [refund, setRefund] = useState({ amount: '', destination: 'ORIGINAL_METHOD' });
   return (
     <>
       <div className="page-head">
@@ -152,7 +147,6 @@ export function PaymentsPage() {
                 <th>{t('payments.refunded')}</th>
                 <th>{t('payments.recordedBy')}</th>
                 <th>{t('common.status')}</th>
-                <th />
               </tr>
             </thead>
             <tbody>
@@ -170,13 +164,6 @@ export function PaymentsPage() {
                   <td>
                     <StatusBadge status={p.status} group="paymentStatus" />
                   </td>
-                  <td>
-                    {can('refunds.manage') && ['SUCCEEDED', 'PARTIALLY_REFUNDED'].includes(p.status) && (
-                      <button className="btn sm" onClick={() => (setRefund({ amount: String(p.amount - p.refundedAmount), destination: 'ORIGINAL_METHOD' }), setRefunding(p))}>
-                        {t('payments.refund')}
-                      </button>
-                    )}
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -184,34 +171,6 @@ export function PaymentsPage() {
         </div>
       )}
       {data && <Pagination page={page} totalPages={data.totalPages} onChange={setPage} />}
-      {refunding && (
-        <ConfirmDialog
-          title={t('payments.refund')}
-          body={t('payments.refundBody', { remaining: money(refunding.amount - refunding.refundedAmount) })}
-          confirmLabel={t('payments.refund')}
-          danger
-          requireReason
-          onClose={() => setRefunding(null)}
-          onConfirm={async (reason) => {
-            await api.post(`/payments/${refunding.id}/refunds`, { amount: Number(refund.amount), destination: refund.destination, reason });
-            toast.show(t('payments.refunded'), 'ok');
-            void qc.invalidateQueries({ queryKey: ['admin-payments'] });
-          }}
-        >
-          <Field label={t('wallet.amount')}>
-            <input className="input" type="number" min={1} max={refunding.amount - refunding.refundedAmount} value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} />
-          </Field>
-          <Field label={t('bookingsAdmin.refundTo')}>
-            <select className="input" value={refund.destination} onChange={(e) => setRefund({ ...refund, destination: e.target.value })}>
-              {['ORIGINAL_METHOD', 'CASH', 'WALLET'].map((d) => (
-                <option key={d} value={d}>
-                  {t(`refundDestination.${d}`)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </ConfirmDialog>
-      )}
     </>
   );
 }

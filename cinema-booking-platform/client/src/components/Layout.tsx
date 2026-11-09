@@ -282,8 +282,6 @@ const ADMIN_GROUPS: { key: string; links: AdminLink[] }[] = [
   {
     key: 'commerce',
     links: [
-      { to: '/admin/discounts', key: 'discounts', permission: 'discounts.manage' },
-      { to: '/admin/promo-codes', key: 'promoCodes', permission: 'promo_codes.manage' },
       { to: '/admin/bookings', key: 'bookings', permission: 'bookings.view' },
       { to: '/admin/payments', key: 'payments', permission: 'payments.view' },
     ],
@@ -301,7 +299,6 @@ const ADMIN_GROUPS: { key: string; links: AdminLink[] }[] = [
     links: [
       { to: '/admin/notifications', key: 'notifications', superAdmin: true },
       { to: '/admin/settings', key: 'settings', superAdmin: true },
-      { to: '/admin/maintenance', key: 'maintenance', superAdmin: true },
       { to: '/admin/backups', key: 'backups', permission: 'backups.manage' },
       { to: '/admin/audit', key: 'audit', permission: 'audit.view' },
     ],

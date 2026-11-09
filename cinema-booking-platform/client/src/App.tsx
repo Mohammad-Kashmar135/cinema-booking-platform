@@ -32,11 +32,8 @@ const ShowtimesAdmin = lazy(() => cat().then((m) => ({ default: m.ShowtimesAdmin
 const HallsAdmin = lazy(() => cat().then((m) => ({ default: m.HallsAdmin })));
 const simple = () => import('./pages/admin/Simple');
 const GenresAdmin = lazy(() => simple().then((m) => ({ default: m.GenresAdmin })));
-const DiscountsAdmin = lazy(() => simple().then((m) => ({ default: m.DiscountsAdmin })));
-const PromoCodesAdmin = lazy(() => simple().then((m) => ({ default: m.PromoCodesAdmin })));
 const BannersAdmin = lazy(() => simple().then((m) => ({ default: m.BannersAdmin })));
 const PricingAdmin = lazy(() => simple().then((m) => ({ default: m.PricingAdmin })));
-const MaintenanceAdmin = lazy(() => simple().then((m) => ({ default: m.MaintenanceAdmin })));
 const platform = () => import('./pages/admin/Platform');
 const ReportsPage = lazy(() => platform().then((m) => ({ default: m.ReportsPage })));
 const AuditPage = lazy(() => platform().then((m) => ({ default: m.AuditPage })));
@@ -118,8 +115,6 @@ export default function App() {
           <Route path="showtimes" element={perm('showtimes.manage', <ShowtimesAdmin />)} />
           <Route path="halls" element={perm('halls.manage', <HallsAdmin />)} />
           <Route path="pricing" element={perm('pricing.manage', <PricingAdmin />)} />
-          <Route path="discounts" element={perm('discounts.manage', <DiscountsAdmin />)} />
-          <Route path="promo-codes" element={perm('promo_codes.manage', <PromoCodesAdmin />)} />
           <Route path="bookings" element={perm('bookings.view', <AdminBookingsPage />)} />
           <Route path="bookings/:id" element={perm('bookings.view', <AdminBookingDetailPage />)} />
           <Route path="payments" element={perm('payments.view', <PaymentsPage />)} />
@@ -130,7 +125,6 @@ export default function App() {
           <Route path="staff" element={perm(undefined, <StaffAdminPage />, true)} />
           <Route path="notifications" element={perm(undefined, <NotificationsAdminPage />, true)} />
           <Route path="settings" element={perm(undefined, <SettingsPage />, true)} />
-          <Route path="maintenance" element={perm(undefined, <MaintenanceAdmin />, true)} />
           <Route path="backups" element={perm('backups.manage', <BackupsPage />)} />
           <Route path="audit" element={perm('audit.view', <AuditPage />)} />
           <Route path="*" element={<NotFound />} />
