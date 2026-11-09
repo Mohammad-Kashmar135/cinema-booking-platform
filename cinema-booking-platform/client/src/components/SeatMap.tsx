@@ -29,11 +29,20 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
   const { t } = useTranslation();
   const [levelId, setLevelId] = useState<string>(map.levels[0]?.id);
   const level = map.levels.find((l) => l.id === levelId) ?? map.levels[0];
+  // Ground Floor's A/B/C sections are large (90 seats each), so only one is shown at a time —
+  // pick a section to see its seats, same gesture as picking Ground Floor / Balcony above.
+  const [sectionCode, setSectionCode] = useState<string | undefined>(undefined);
   const scroller = useRef<HTMLDivElement>(null);
   const [seatSize, setSeatSize] = useState(20);
   const [zoom, setZoom] = useState(1);
 
   const minPrice = useMemo(() => Math.min(...map.levels.flatMap((l) => l.sections.flatMap((s) => s.seats.map((x) => x.price)))), [map]);
+
+  // Default to the first section (A) whenever the level changes, including on first render.
+  useEffect(() => {
+    setSectionCode(level?.code === 'GROUND' ? level.sections[0]?.code : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelId]);
 
   // Fit the widest row of the current level into the available width (then allow zooming).
   useEffect(() => {
@@ -92,8 +101,7 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
     };
   }, [zoom]);
 
-  const stats = (l: MapLevel) => {
-    const seats = l.sections.flatMap((s) => s.seats);
+  const statsFor = (seats: MapSeat[]) => {
     const prices = seats.map((s) => s.price);
     const picked = seats.filter((s) => selected.has(s.id)).length;
     return {
@@ -104,10 +112,13 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
       picked,
     };
   };
+  const stats = (l: MapLevel) => statsFor(l.sections.flatMap((s) => s.seats));
 
   if (!level) return null;
   const size = Math.round(seatSize * zoom);
   const grouped = level.code === 'GROUND';
+  const activeSection = grouped ? (level.sections.find((s) => s.code === sectionCode) ?? level.sections[0]) : undefined;
+  const visibleSections = grouped ? (activeSection ? [activeSection] : []) : level.sections;
 
   return (
     <div className="auditorium">
@@ -147,9 +158,24 @@ export function SeatMap({ map, selected, onToggle, disabled, ownHeld }: Props) {
         </p>
       )}
 
+      {grouped && (
+        <div className="level-picker section-picker" role="group" aria-label={t('seats.chooseSection')}>
+          {level.sections.map((section) => {
+            const s = statsFor(section.seats);
+            return (
+              <button key={section.id} className="level-card" aria-pressed={section.code === activeSection?.code} onClick={() => setSectionCode(section.code)}>
+                <strong>{localized(section, 'name') || section.code}</strong>
+                <span className="muted">{t('seats.availableOf', { available: s.available, total: s.total })}</span>
+                {s.picked > 0 && <span className="badge warn">{t('seats.pickedHere', { count: s.picked })}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div ref={scroller} className={`seat-scroller ${level.code === 'BALCONY' ? 'balcony-rail' : ''}`}>
         <div className="seat-rows" style={{ ['--seat-size' as string]: `${size}px` }}>
-          {level.sections.flatMap((section, i) =>
+          {visibleSections.flatMap((section, i) =>
             // Ground Floor: each section's 90 seats are drawn as 10 stacked rows of 9, exactly
             // like the Balcony's own D1/D2/D3 rows — never one 90-wide row needing to scroll.
             (grouped ? chunk(section.seats, GROUND_GROUP_SIZE) : [section.seats]).map((group, gi) => (

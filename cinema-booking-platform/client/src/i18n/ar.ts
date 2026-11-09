@@ -105,6 +105,7 @@ const ar: Dict = {
     balconyNote: 'مقاعد الشرفة بلا ممرات داخلية وسعرها أعلى.',
     bestAvailable: 'أفضل المقاعد المتاحة',
     chooseLevel: 'اختر الطابق',
+    chooseSection: 'اختر القسم',
     group: 'المجموعة {{n}}',
     clear: 'مسح الاختيار',
     holdNote: 'تُحجز المقاعد لك لمدة {{minutes}} دقيقة عند الانتقال إلى الدفع.',
