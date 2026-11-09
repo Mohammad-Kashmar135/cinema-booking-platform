@@ -236,8 +236,11 @@ async function seedSamples(hallId: string, formatId: string) {
   }
 
   // Seven days of non-overlapping showtimes (start times in cinema-local time).
+  // Slots are 225 min apart so even the longest AVAILABLE title (Dune: Part Two, 166 min)
+  // plus its 20 min cleaning buffer (186 min) never collides with the next slot, whichever
+  // movie the day/slot rotation below lands on it.
   const available = created.filter((c) => c.status === 'AVAILABLE');
-  const slots = [13 * 60, 16 * 60 + 15, 19 * 60, 22 * 60];
+  const slots = [12 * 60, 15 * 60 + 45, 19 * 60 + 30, 23 * 60 + 15];
   let count = 0;
   for (let d = 0; d < 7; d++) {
     const dayStart = cinemaDayStart(today).getTime() + d * 86_400_000;
