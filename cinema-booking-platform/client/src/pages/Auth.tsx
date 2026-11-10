@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type AuthResponse } from '../app/auth';
 import { useToast } from '../app/toast';
-import { DevCode, ErrorBox, Field, Tabs } from '../components/ui';
+import { DevCode, ErrorBox, Field } from '../components/ui';
 import { api } from '../lib/api';
 
 interface OtpResponse {
@@ -61,11 +61,8 @@ export function LoginPage() {
   const { t } = useTranslation();
   const { login, acceptSession } = useAuth();
   const done = useRedirectAfterLogin();
-  const [mode, setMode] = useState<'password' | 'otp'>('password');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [otp, setOtp] = useState<OtpResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -84,15 +81,8 @@ export function LoginPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      if (mode === 'password') {
-        await login(identifier, password);
-        done();
-      } else if (!otp) {
-        setOtp(await api.post<OtpResponse>('/auth/otp/request', { identifier, purpose: 'LOGIN' }));
-      } else {
-        acceptSession(await api.post<AuthResponse>('/auth/otp/login', { identifier, code }));
-        done();
-      }
+      await login(identifier, password);
+      done();
     });
   };
 
@@ -100,39 +90,16 @@ export function LoginPage() {
     <main className="container auth-wrap">
       <div className="panel auth-card stack">
         <h1>{t('auth.loginTitle')}</h1>
-        <Tabs
-          value={mode}
-          onChange={(m) => {
-            setMode(m);
-            setOtp(null);
-            setError(null);
-          }}
-          tabs={[
-            { id: 'password', label: t('auth.withPassword') },
-            { id: 'otp', label: t('auth.withCode') },
-          ]}
-        />
         <form className="stack" onSubmit={submit}>
           <Field label={t('auth.identifier')}>
             <input className="input" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required dir="auto" />
           </Field>
-          {mode === 'password' && (
-            <Field label={t('auth.password')}>
-              <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </Field>
-          )}
-          {mode === 'otp' && otp && (
-            <>
-              <p className="muted">{t('auth.codeSent', { channel: t(`channel.${otp.channel}`) })}</p>
-              <DevCode code={otp.devCode} />
-              <Field label={t('auth.code')}>
-                <input className="input ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
-              </Field>
-            </>
-          )}
+          <Field label={t('auth.password')}>
+            <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </Field>
           <ErrorBox error={error} />
           <button className="btn primary lg block" disabled={busy}>
-            {mode === 'password' ? t('auth.login') : otp ? t('auth.verifyAndLogin') : t('auth.sendCode')}
+            {t('auth.login')}
           </button>
         </form>
         <div className="row between">
