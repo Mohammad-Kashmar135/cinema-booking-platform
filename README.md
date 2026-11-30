@@ -1,1 +1,1 @@
-# c-b-s
+cinema-booking-platform
