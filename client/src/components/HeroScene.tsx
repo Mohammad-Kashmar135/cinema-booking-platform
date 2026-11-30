@@ -13,14 +13,24 @@ export default function HeroScene({ className }: { className?: string }) {
   useEffect(() => {
     const el = mount.current;
     if (!el || el.clientWidth === 0 || el.clientHeight === 0) return undefined;
+
+    // Respect accessibility and bandwidth preferences before downloading the sizeable Three.js chunk.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (reduced || connection?.saveData) return undefined;
+
     let disposed = false;
     let cleanup = () => {};
+    let timeoutId: number | undefined;
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
 
-    void (async () => {
+    const start = () => void (async () => {
       const THREE = await import('three');
       if (disposed || !el) return;
 
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const width = el.clientWidth;
       const height = el.clientHeight;
 
@@ -96,10 +106,9 @@ export default function HeroScene({ className }: { className?: string }) {
         renderer.render(scene, camera);
         raf = requestAnimationFrame(animate);
       };
-      if (!reduced) raf = requestAnimationFrame(animate);
+      raf = requestAnimationFrame(animate);
 
       const onVisibility = () => {
-        if (reduced) return;
         if (document.hidden) cancelAnimationFrame(raf);
         else {
           last = performance.now();
@@ -111,7 +120,7 @@ export default function HeroScene({ className }: { className?: string }) {
       // The theme toggle flips data-theme on <html>; re-read the CSS custom properties when it changes.
       const themeObserver = new MutationObserver(() => {
         paintColors();
-        if (reduced) renderer.render(scene, camera);
+        renderer.render(scene, camera);
       });
       themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -123,7 +132,7 @@ export default function HeroScene({ className }: { className?: string }) {
         renderer.setSize(w, h);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        if (reduced) renderer.render(scene, camera);
+        renderer.render(scene, camera);
       };
       window.addEventListener('resize', onResize);
 
@@ -139,8 +148,13 @@ export default function HeroScene({ className }: { className?: string }) {
       };
     })();
 
+    const idleId = idleWindow.requestIdleCallback?.(start, { timeout: 1_500 });
+    if (idleId === undefined) timeoutId = window.setTimeout(start, 200);
+
     return () => {
       disposed = true;
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       cleanup();
     };
   }, []);

@@ -8,6 +8,7 @@ const shared = {
 
 const config: Config = {
   rootDir: '.',
+  testTimeout: 60000,
   collectCoverageFrom: ['src/**/*.ts', '!src/main.ts', '!src/**/*.module.ts', '!src/**/dto/**'],
   coverageDirectory: 'coverage',
   projects: [
@@ -18,7 +19,6 @@ const config: Config = {
       testMatch: ['<rootDir>/test/**/*.e2e-spec.ts'],
       globalSetup: '<rootDir>/test/global-setup.ts',
       setupFiles: ['<rootDir>/test/env.ts'],
-      testTimeout: 60000,
     },
   ],
 };

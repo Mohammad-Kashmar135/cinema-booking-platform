@@ -17,12 +17,12 @@
   "dependencies": {
     "@tanstack/react-query": "^5.83.0",
     "framer-motion": "^11.15.0",
-    "i18next": "^25.3.2",
+    "i18next": "^26.3.4",
     "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-i18next": "^15.6.0",
+    "react-i18next": "^16.6.6",
     "react-router-dom": "^7.7.0",
     "three": "^0.171.0"
   },

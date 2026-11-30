@@ -152,7 +152,7 @@
             "bearer": []
           }
         ],
-        "summary": "All platform settings (Super Admin)",
+        "summary": "All platform settings (Super Admin); secret fields (SMTP password, SMS tokens) are masked",
         "tags": [
           "settings"
         ]
@@ -218,6 +218,106 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/communications/status": {
+      "get": {
+        "operationId": "Settings_mailStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether SMTP is configured and a live connection check (✅/❌)",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/communications/test-email": {
+      "post": {
+        "operationId": "Settings_testEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a test email with the current SMTP settings",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/sms-gateway/status": {
+      "get": {
+        "operationId": "Settings_smsStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether an SMS gateway is configured (✅/❌)",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/sms-gateway/test-sms": {
+      "post": {
+        "operationId": "Settings_testSms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSmsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a test SMS with the current gateway settings",
         "tags": [
           "settings"
         ]
@@ -1758,7 +1858,7 @@
             "bearer": []
           }
         ],
-        "summary": "List admins and staff (Super Admin)",
+        "summary": "List staff accounts (Super Admin)",
         "tags": [
           "admin"
         ]
@@ -1786,7 +1886,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create an Admin or Staff account with a password set by the Super Admin",
+        "summary": "Create a staff account (STAFF_SCANNER) with a password set by the Super Admin",
         "tags": [
           "admin"
         ]
@@ -1864,45 +1964,6 @@
           }
         ],
         "summary": "Manually set a staff password (revokes their sessions)",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/staff/{id}/permissions": {
-      "put": {
-        "operationId": "Admin_setPermissions",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetStaffPermissionsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Replace the granular permissions of an admin/staff member",
         "tags": [
           "admin"
         ]
@@ -4060,46 +4121,7 @@
             "bearer": []
           }
         ],
-        "summary": "Checkout details for the hosted (mock) payment page — owner only",
-        "tags": [
-          "payments"
-        ]
-      }
-    },
-    "/api/payments/{id}/mock/complete": {
-      "post": {
-        "operationId": "Payments_mockComplete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MockCompleteDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Mock provider hosted page: approve or decline (development only)",
+        "summary": "Checkout details for the Sham Cash return page — owner only",
         "tags": [
           "payments"
         ]
@@ -4561,7 +4583,7 @@
             "bearer": []
           }
         ],
-        "summary": "Pay with Wallet (instant, full amount only) or start a Mock / Sham Cash payment",
+        "summary": "Start a Sham Cash payment (the only self-service checkout method)",
         "tags": [
           "bookings"
         ]
@@ -4773,7 +4795,66 @@
             "bearer": []
           }
         ],
-        "summary": "Walk-in sale (customer name + phone required, email optional; Cash or Sham Cash recorded)",
+        "summary": "Walk-in sale (customer name + phone required, email optional; Cash or Sham Cash sells immediately, PAY_AT_CINEMA reserves for the customer to pay minutes later)",
+        "tags": [
+          "box-office"
+        ]
+      }
+    },
+    "/api/box-office/awaiting-payment": {
+      "get": {
+        "operationId": "BoxOffice_awaiting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Online reservations waiting for the customer to pay at the cinema",
+        "tags": [
+          "box-office"
+        ]
+      }
+    },
+    "/api/box-office/bookings/{id}/confirm-cash": {
+      "post": {
+        "operationId": "BoxOffice_confirmCash",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Collect payment for a pay-at-the-cinema reservation and issue the tickets",
         "tags": [
           "box-office"
         ]
@@ -5718,7 +5799,7 @@
     }
   },
   "info": {
-    "title": "Cinema Booking Platform API",
+    "title": "Salamiyah Cinema API",
     "description": "REST API for customers, box-office staff, scanners and administrators. Currency: SYP. Errors use a stable `code` field for localisation. Authenticate with `Authorization: Bearer <accessToken>`.",
     "version": "1.0.0",
     "contact": {}
@@ -5743,6 +5824,14 @@
         "properties": {}
       },
       "UpdateSettingsDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "TestEmailDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "TestSmsDto": {
         "type": "object",
         "properties": {}
       },
@@ -6074,6 +6163,13 @@
               "ar",
               "en"
             ]
+          },
+          "preferredTheme": {
+            "type": "string",
+            "enum": [
+              "dark",
+              "light"
+            ]
           }
         }
       },
@@ -6184,32 +6280,12 @@
           },
           "password": {
             "type": "string"
-          },
-          "roles": {
-            "type": "array",
-            "description": "Scanner and Clerk may be combined",
-            "items": {
-              "type": "string",
-              "enum": [
-                "ADMIN",
-                "STAFF_SCANNER",
-                "STAFF_CLERK"
-              ]
-            }
-          },
-          "permissions": {
-            "description": "Granular permissions (used for Admin users)",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
         "required": [
           "name",
           "email",
-          "password",
-          "roles"
+          "password"
         ]
       },
       "UpdateStaffDto": {
@@ -6223,17 +6299,6 @@
           },
           "phone": {
             "type": "string"
-          },
-          "roles": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "ADMIN",
-                "STAFF_SCANNER",
-                "STAFF_CLERK"
-              ]
-            }
           },
           "status": {
             "type": "string",
@@ -6253,20 +6318,6 @@
         },
         "required": [
           "password"
-        ]
-      },
-      "SetStaffPermissionsDto": {
-        "type": "object",
-        "properties": {
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "permissions"
         ]
       },
       "CreateGenreDto": {
@@ -7169,21 +7220,6 @@
           "reason"
         ]
       },
-      "MockCompleteDto": {
-        "type": "object",
-        "properties": {
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "APPROVED",
-              "DECLINED"
-            ]
-          }
-        },
-        "required": [
-          "outcome"
-        ]
-      },
       "RefundDto": {
         "type": "object",
         "properties": {
@@ -7238,11 +7274,9 @@
           "method": {
             "type": "string",
             "enum": [
-              "MOCK",
-              "SHAM_CASH",
-              "WALLET"
+              "SHAM_CASH"
             ],
-            "description": "Wallet must cover 100% of the total; no mixing"
+            "description": "Pay online with Sham Cash. Reserving to pay at the cinema is a staff-only action at the box office."
           }
         },
         "required": [
@@ -7343,8 +7377,10 @@
             "type": "string",
             "enum": [
               "CASH",
-              "SHAM_CASH"
-            ]
+              "SHAM_CASH",
+              "PAY_AT_CINEMA"
+            ],
+            "description": "Cash or Sham Cash sells and issues tickets immediately; PAY_AT_CINEMA holds the seats for the customer to pay minutes later (staff-only reservation)"
           },
           "externalRef": {
             "type": "string",
@@ -7356,6 +7392,25 @@
           "seatIds",
           "customerName",
           "customerPhone",
+          "paymentMethod"
+        ]
+      },
+      "ConfirmCashDto": {
+        "type": "object",
+        "properties": {
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "SHAM_CASH"
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "description": "Sham Cash transaction reference"
+          }
+        },
+        "required": [
           "paymentMethod"
         ]
       },

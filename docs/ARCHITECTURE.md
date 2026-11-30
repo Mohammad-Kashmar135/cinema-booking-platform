@@ -209,7 +209,7 @@ The application checks the same rules first to return friendly errors; the datab
 
 ```ts
 interface PaymentGateway {
-  readonly code: 'MOCK' | 'SHAM_CASH';
+  readonly code: 'SHAM_CASH';
   readonly enabled: boolean;
   createIntent(input): Promise<PaymentIntent>;
   verify(providerRef, storedPayload): Promise<VerificationResult>; // authoritative, server-side
@@ -217,7 +217,6 @@ interface PaymentGateway {
 }
 ```
 
-- **Mock gateway** (development/testing, `PAYMENT_MOCK_ENABLED`): a hosted page in the SPA approves or declines; the API signs the outcome with `PAYMENT_MOCK_SECRET` (HMAC) and `verify()` checks signature **and** amount. Tampered, unsigned or mismatched results are treated as unpaid.
 - **Sham Cash adapter:** implements the same interface with HTTP calls and a signature-verified webhook. Until real `SHAM_CASH_*` credentials are configured, it runs a built-in simulation by default (`SHAM_CASH_MOCK=true`): `createIntent` sends the customer straight to the existing `/checkout/return/:paymentId` page and `verify` reports it `SUCCEEDED` immediately, so checkout, box-office sales and tickets can be exercised end to end. Set `SHAM_CASH_MOCK=false` to disable the simulation and have online Sham Cash report as unavailable instead; see `docs/INTEGRATIONS.md`.
 - **Secrets** stay on the server; the client only ever receives provider redirect data.
 - **Tickets are issued only after `verify()` succeeds.** A webhook is treated as a hint and re-verified.

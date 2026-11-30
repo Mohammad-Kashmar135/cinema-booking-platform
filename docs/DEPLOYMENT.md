@@ -48,6 +48,7 @@ cd /opt/cinema-booking-platform
 cp .env.example api/.env        # edit — see §4
 cd api
 npm ci                          # full install: the Prisma CLI and Nest CLI are needed to migrate and build
+npm run prisma:generate
 npm run prisma:validate
 npm run db:migrate              # prisma migrate deploy (never `migrate dev` in production)
 SEED_SAMPLE_DATA=false npm run db:seed   # roles, permissions, Super Admin, hall, format, settings, templates

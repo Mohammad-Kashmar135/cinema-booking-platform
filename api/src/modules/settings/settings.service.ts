@@ -123,12 +123,22 @@ export class SettingsService {
   async update<K extends SettingsGroup>(group: K, patch: Partial<PlatformSettings[K]>, actorId: string, reason?: string) {
     if (!(group in DEFAULT_SETTINGS)) throw AppError.badRequest('UNKNOWN_SETTINGS_GROUP', `Unknown settings group: ${group}`);
     const current = await this.get(group); // decrypted
+    const storedRow = await this.prisma.setting.findUnique({ where: { key: group } });
+    const storedValue = (storedRow?.value && typeof storedRow.value === 'object' ? storedRow.value : {}) as Record<string, unknown>;
     // A masked placeholder means "leave this secret as it is" — never overwrite it with the mask text itself.
     const cleaned = { ...(patch as object) } as Record<string, unknown>;
     for (const f of this.secretFieldsOf(group)) if (cleaned[f] === SECRET_MASK) delete cleaned[f];
     const next = { ...current, ...cleaned } as PlatformSettings[K];
     validateSettingsGroup(group, next);
     const toStore = this.encryptGroup(group, next); // ciphertext for secret fields
+    // Preserve existing ciphertext when a secret was not changed. Besides avoiding unnecessary
+    // churn, this makes a masked form round-trip a true no-op for encrypted values.
+    const storeRecord = toStore as Record<string, unknown>;
+    for (const f of this.secretFieldsOf(group)) {
+      if (!(f in cleaned) && typeof storedValue[f] === 'string' && isEncryptedSecret(storedValue[f] as string)) {
+        storeRecord[f] = storedValue[f];
+      }
+    }
     await this.prisma.tx(async (tx) => {
       await tx.setting.upsert({
         where: { key: group },

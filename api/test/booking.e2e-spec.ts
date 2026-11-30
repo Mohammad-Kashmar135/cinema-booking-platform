@@ -119,7 +119,7 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
   it('only issues tickets after backend payment verification (declined → no tickets)', async () => {
     const c = await createVerifiedCustomer(ctx);
     const hold = await ctx.http.post('/api/bookings').set(auth(c.token)).send({ showtimeId: sc.showtimeId, seatIds: [sc.seats.A20] });
-    const co = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'MOCK' });
+    const co = await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'SHAM_CASH' });
     expect(co.body.status).toBe('PAYMENT_REQUIRED');
 
     // Verification before the provider recorded a result stays pending.
@@ -166,7 +166,8 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     // The customer's own checkout only ever accepts SHAM_CASH now — IN_CINEMA/PAY_AT_CINEMA is rejected.
     expect((await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'IN_CINEMA' })).status).toBe(400);
     expect((await ctx.http.post(`/api/bookings/${hold.body.id}/checkout`).set(auth(c.token)).send({ method: 'PAY_AT_CINEMA' })).status).toBe(400);
-    await ctx.http.post(`/api/bookings/${hold.body.id}/release`).set(auth(c.token));
+    const released = await ctx.http.delete(`/api/bookings/${hold.body.id}/hold`).set(auth(c.token));
+    expect(released.status).toBe(200);
 
     const staff = await createStaff(ctx, sa);
     const res = await ctx.http
@@ -178,10 +179,10 @@ describe('Seat selection, holds, payments and tickets (e2e)', () => {
     const row = await ctx.prisma.booking.findUniqueOrThrow({ where: { id: res.body.id } });
     expect(row.payAtVenue).toBe(true);
     expect(row.source).toBe('BOX_OFFICE');
-    // ~30 minutes (default setting).
+    // ~5 minutes (default in-cinema hold setting).
     const mins = (row.holdExpiresAt!.getTime() - Date.now()) / 60_000;
-    expect(mins).toBeGreaterThan(28);
-    expect(mins).toBeLessThanOrEqual(30);
+    expect(mins).toBeGreaterThan(4);
+    expect(mins).toBeLessThanOrEqual(5);
 
     // No payment was recorded and no tickets were issued yet.
     expect(await ctx.prisma.payment.count({ where: { bookingId: res.body.id } })).toBe(0);

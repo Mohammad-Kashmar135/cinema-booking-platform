@@ -83,7 +83,7 @@ Implemented with Google Identity Services on the client and ID-token verificatio
 
 ## Checklist before launch
 
-- [ ] `NODE_ENV=production`, `PAYMENT_MOCK_ENABLED=false`, `OTP_DEV_ECHO` unset, `SEED_SAMPLE_DATA=false`
+- [ ] `NODE_ENV=production`, `SHAM_CASH_MOCK=false` when real credentials are not configured, `OTP_DEV_ECHO` unset, `SEED_SAMPLE_DATA=false`
 - [ ] SMTP configured and a test email delivered
 - [ ] SMS gateway configured and an OTP received on a real Syrian number
 - [ ] Sham Cash contract aligned, webhook registered, a real payment and refund verified in staging

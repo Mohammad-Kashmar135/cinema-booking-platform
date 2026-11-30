@@ -27,7 +27,6 @@ void i18n.use(initReactI18next).init({
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
   returnNull: false,
-  showSupportNotice: false,
 });
 applyDocumentLang(i18n.language as Lang);
 
