@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Backup test files and generated TOC lists live below /tmp; mount it at the same path.
+exec docker run --rm --network host \
+  -v /tmp:/tmp \
+  -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE \
+  postgres:16 pg_restore "$@"

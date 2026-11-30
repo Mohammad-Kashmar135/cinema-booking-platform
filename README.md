@@ -1,28 +1,42 @@
 # Cinema Booking Platform
 
 [![CI](https://github.com/Mohammad-Kashmar135/cinema-booking-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohammad-Kashmar135/cinema-booking-platform/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/badge/Node.js-20.12%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%2B-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![License](https://img.shields.io/badge/License-Proprietary-lightgrey)](LICENSE)
 
-A production-oriented, full-stack cinema booking platform for a single cinema (one 320-seat hall at launch, multi-hall ready), priced in Syrian Pounds (SYP). Customers browse and book seats online; box-office staff sell walk-in tickets and process cancellations; scanner staff validate QR tickets at the door (including offline); administrators manage the catalogue, pricing, people and platform.
+A production-oriented, bilingual cinema operations platform covering the complete journey from discovering a movie to booking a seat, collecting payment, issuing a QR ticket, validating admission, and managing the venue.
 
-- **Backend:** NestJS 11 · TypeScript · PostgreSQL · Prisma 6 · REST + Swagger/OpenAPI · JWT + hashed refresh sessions · RBAC guards
-- **Frontend:** React 19 · Vite 7 · TypeScript · Arabic (default, RTL) and English (LTR)
-- **Runs natively** with Node.js and PostgreSQL. There is no Docker or container configuration.
+Built for a single cinema at launch—one 320-seat hall, Syrian Pound pricing, Arabic-first UX—with a data model ready for additional halls, screening formats, and operational growth.
 
-> 📘 **دليل الإعداد والتشغيل بالعربية:** [`docs/SETUP_AR.md`](docs/SETUP_AR.md)
+| Layer | Technology |
+|---|---|
+| Web client | React 19, Vite 7, TypeScript, TanStack Query, i18next |
+| API | NestJS 11, TypeScript, REST, Swagger/OpenAPI |
+| Data | PostgreSQL 14+, Prisma 6, database constraints and triggers |
+| Security | JWT access tokens, rotating hashed refresh sessions, OTP, RBAC, rate limiting |
+| Languages | Arabic RTL by default, English LTR |
+| Operations | Native Node.js deployment behind nginx, Caddy, or IIS |
+
+> **Arabic setup guide:** [`docs/SETUP_AR.md`](docs/SETUP_AR.md) · **API reference:** [`docs/API.md`](docs/API.md) · **Architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
 ---
 
 ## Contents
 
 1. [Features](#features)
-2. [Repository layout](#repository-layout)
-3. [Quick start (native)](#quick-start-native)
-4. [Demo accounts](#demo-accounts)
-5. [Scripts](#scripts)
-6. [Testing](#testing)
-7. [Documentation](#documentation)
-8. [External integrations that need live credentials](#external-integrations-that-need-live-credentials)
-9. [Deliberately out of scope for V1](#deliberately-out-of-scope-for-v1)
+2. [System overview](#system-overview)
+3. [Repository layout](#repository-layout)
+4. [Quick start](#quick-start-native)
+5. [Demo accounts](#demo-accounts)
+6. [Scripts](#scripts)
+7. [Testing and quality](#testing-and-quality)
+8. [Security](#security)
+9. [Documentation](#documentation)
+10. [External integrations](#external-integrations-that-need-live-credentials)
+11. [Project scope](#deliberately-out-of-scope-for-v1)
+12. [License](#license)
 
 ---
 
@@ -40,7 +54,7 @@ A production-oriented, full-stack cinema booking platform for a single cinema (o
 | **Showtimes** | Multiple per day, end time = start + duration, cleaning buffer, booking cutoff, languages. Overlaps are rejected by the application **and** by a PostgreSQL exclusion constraint. Format-extensible (2D seeded; 3D/IMAX/VIP addable). |
 | **Pricing** | Hierarchical price rules (showtime › movie › format, each narrowed by section › level), higher balcony pricing, configurable service fee and tax (fixed or %), immutable per-booking price snapshots. |
 | **Discounts** | Movie-specific automatic discounts and promo codes (%, fixed, dates, total & per-user limits, minimum value, movie scope, toggle). Discounts never stack — the single best one is applied. |
-| **Payments** | Provider-independent gateway interface; mock provider (dev/test); Sham Cash adapter ready for credentials; wallet; cash & Sham Cash at the box office. Tickets are issued **only after server-side verification**. |
+| **Payments** | Provider-independent gateway interface; built-in Sham Cash simulation for development; real adapter ready for merchant credentials; wallet; cash & Sham Cash at the box office. Tickets are issued **only after server-side verification**. |
 | **Wallet** | Never expires, must cover 100% of a booking (no partial/mixed payments), full ledger (credits, debits, refunds, adjustments). |
 | **Refunds & cancellations** | No online customer cancellation; box-office cancellation with source, reason, time and employee recorded. Cinema-initiated showtime cancellation with full refund or wallet credit. Cumulative refunds can never exceed the payment (enforced in code and by a CHECK constraint). |
 | **Tickets & scanner** | One ticket + QR per seat with a 256-bit random token (no personal data in the QR). View, PDF download, print, email attachment. Browser-camera scanner that scans continuously, prevents duplicates atomically, logs employee/device/result, and works **offline** with a hashed ticket manifest, a sync queue and conflict detection. |
@@ -52,6 +66,25 @@ A production-oriented, full-stack cinema booking platform for a single cinema (o
 | **Reports** | Sales overview, revenue, tickets, occupancy, best-selling movies, revenue by movie/showtime, successful vs failed payments, Ground Floor vs Balcony — date-range filters with Excel and PDF export. |
 | **Backups & maintenance** | Manual AES-256-GCM-encrypted `pg_dump` backups with retention, failure notifications, audited permission-controlled restore with an automatic pre-restore safety backup and post-restore verification. Scheduled maintenance windows with automatic start/end and early termination; admin area stays available. |
 | **Localisation** | Every customer, staff and admin screen in Arabic (RTL, default) and English (LTR), header language switch, preference persisted locally and on the account. |
+
+---
+
+## System overview
+
+```mermaid
+flowchart LR
+    Customer[Customer browser] --> Web[React SPA]
+    Staff[Box office / Scanner] --> Web
+    Admin[Super Admin] --> Web
+    Web -->|REST + JWT| API[NestJS API]
+    API --> DB[(PostgreSQL)]
+    API --> Storage[Local media storage]
+    API --> Mail[SMTP / SMS]
+    API --> Payment[Sham Cash gateway]
+    API --> Backup[Encrypted pg_dump backups]
+```
+
+The client and API are designed to run on the same origin in production. This keeps refresh cookies `httpOnly` and `SameSite=Strict`, avoids cross-origin complexity, and lets the reverse proxy serve `/`, `/api`, and `/uploads` from one HTTPS domain.
 
 ---
 
@@ -190,17 +223,32 @@ In development, with no SMTP/SMS provider configured, messages go to a mock outb
 
 ---
 
-## Testing
+## Testing and quality
 
 | Suite | Scope | Result |
 |---|---|---|
-| API unit (Jest) | pricing & non-stacking discounts, best-available seats, hall layout (320 seats), RBAC guards, mock gateway signatures, backup encryption, utilities | ✅ passing |
+| API unit (Jest) | pricing & non-stacking discounts, best-available seats, hall layout (320 seats), RBAC guards, backup encryption, utilities | ✅ passing |
 | API E2E (Jest + supertest, real PostgreSQL) | registration & OTP, login/refresh/logout, seat hold & concurrent double-booking, hold expiry, payment & ticket issuance, wallet, QR scanning & offline sync conflicts, RBAC, box-office sales & cancellation rules, refunds, showtime cancellation, audit immutability, backups/restore, maintenance | ✅ passing |
 | Client unit (Vitest) | AR/EN dictionary parity and placeholders, money/date formatting | ✅ passing |
 
 **Latest run: API 11 suites / 96 tests passed · Client 2 files / 12 tests passed · both builds and lints clean.** Full details in [`docs/TESTING.md`](docs/TESTING.md).
 
 E2E tests refuse to run against a database whose name does not contain `test`. Point them at your test DB with `TEST_DATABASE_URL`.
+
+---
+
+## Security
+
+- Access tokens are short-lived and kept in memory; refresh tokens are rotated, hashed, and stored in `httpOnly` cookies.
+- OTP codes are single-use, expiring, attempt-limited, and stored as keyed HMAC hashes.
+- Every protected operation is enforced by backend RBAC guards; frontend visibility is not treated as authorization.
+- PostgreSQL constraints prevent double-booking, overlapping showtimes, negative balances, and excess refunds.
+- Audit records are append-only through database triggers that reject update, delete, and truncate operations.
+- Uploads are checked by magic bytes, size, and allowed media type before being stored under random filenames.
+- Settings secrets and database backups are encrypted with AES-256-GCM.
+- CI runs clean installs, static analysis, builds, 108 automated tests, and production dependency audits.
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full threat and concurrency model.
 
 ---
 
@@ -224,7 +272,7 @@ Everything works end-to-end in development without any external account. Before 
 
 | Integration | Status in this codebase | What you must provide |
 |---|---|---|
-| **Sham Cash (online payments)** | Gateway adapter, webhook endpoint with HMAC signature verification, and refund path are implemented behind the provider-independent interface; the online method is shown as unavailable until configured. Box-office Sham Cash recording works today. | Merchant ID, API key, webhook secret, base URL and the official API documentation to finalise request/response field mapping (`SHAM_CASH_*`). |
+| **Sham Cash (online payments)** | Gateway adapter, signed webhook endpoint, refund path, and a built-in development simulation are implemented behind the provider-independent interface. | Merchant ID, API key, webhook secret, base URL and the official API documentation to finalise request/response field mapping (`SHAM_CASH_*`). |
 | **SMTP (email)** | Nodemailer transport; templates, PDF ticket attachments, delivery log. | SMTP host, port, user, password and a verified sender (`SMTP_*`, `MAIL_FROM`). |
 | **SMS gateway (OTP)** | Provider interface with a generic HTTP JSON driver and a dev mock. | Gateway URL, token and sender ID (`SMS_PROVIDER=http`, `SMS_HTTP_*`), plus any provider-specific payload tweaks. |
 | **Google sign-in** | ID-token verification and verified-email account linking. | An OAuth 2.0 Web client ID from Google Cloud Console with your production origin (`GOOGLE_CLIENT_ID`). |
@@ -236,3 +284,11 @@ Details: [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md).
 ## Deliberately out of scope for V1
 
 Per the specification, these are **not** implemented: Docker/containerisation; loyalty points, gift cards, standalone promotional offers, Apple/Google Wallet passes; multiple branches or currencies; accessible special seats and waitlists; live chat, customer analytics, FAQ/privacy/terms CMS pages; age verification and temporary account deactivation; SMS notifications beyond OTP and customer notification-preference centres; automated daily backups, system-status dashboard, SMTP configuration UI, manual IP blocking, version-management dashboard and unattended production deployment.
+
+---
+
+## License
+
+Copyright © 2026 Mohammad Kashmar. All rights reserved.
+
+The source is publicly visible for evaluation, but reuse, modification, distribution, and commercial use require prior written permission. See [`LICENSE`](LICENSE).

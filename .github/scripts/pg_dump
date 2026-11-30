@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Keep backup tests on the same PostgreSQL major version as the service database.
+exec docker run --rm --network host \
+  -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE \
+  postgres:16 pg_dump "$@"

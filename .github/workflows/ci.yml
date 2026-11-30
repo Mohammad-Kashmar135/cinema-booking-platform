@@ -20,8 +20,8 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -44,8 +44,8 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -79,16 +79,15 @@ jobs:
         working-directory: api
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cinema_booking_test?schema=public
+      PG_DUMP_PATH: ${{ github.workspace }}/.github/scripts/pg_dump
+      PG_RESTORE_PATH: ${{ github.workspace }}/.github/scripts/pg_restore
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: api/package-lock.json
-      - name: Install PostgreSQL client tools
-        run: sudo apt-get update && sudo apt-get install --yes postgresql-client
-        working-directory: .
       - run: npm ci
       - run: npm run prisma:generate
       - run: npm run test:e2e
